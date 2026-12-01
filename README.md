@@ -9,6 +9,8 @@ pnpm install
 pnpm dev
 ```
 
+O visualizador de PDF nativo usa Nitro Modules e não é compatível com o Expo Go. Para gerar e instalar o app de desenvolvimento nativo, execute `pnpm android` ou `pnpm ios` (iOS requer macOS e Xcode). Esses comandos fazem o prebuild quando necessário; depois, `pnpm dev` inicia o Metro para o development build.
+
 O único endereço de serviço configurado no app é `EXPO_PUBLIC_API_URL` (padrão `https://api.share-brasil.com`). O arquivo de exemplo fica em `artifacts/share-brasil/.env.example`. Não é necessário configurar banco, chaves de serviço ou outro servidor no aplicativo.
 
 ## Arquitetura
