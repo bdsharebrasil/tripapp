@@ -489,6 +489,10 @@ function CardVooDetalhe({
           {formatDateEmphasis(voo.data_agendada)}
         </Text>
       </View>
+
+      <Text selectable style={{ fontSize: 10, color: CORES.textoSecundario, marginTop: 8 }}>
+        {`URL imagem: ${photo || "não encontrada"}`}
+      </Text>
     </View>
   );
 }
