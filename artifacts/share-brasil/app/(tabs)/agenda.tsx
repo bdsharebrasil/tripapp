@@ -316,9 +316,6 @@ function CardVooItem({
     "POUSADO",
   ].includes(status);
   const countdown = timeUntilFlight(voo);
-  const aeronave = [voo.matricula_registro, voo.modelo]
-    .filter(Boolean)
-    .join(" · ");
   const imagem = imagemAeronave?.trim() || obterImagemAeronave(voo);
 
   const content = (
@@ -363,7 +360,7 @@ function CardVooItem({
       </View>
 
       <Text numberOfLines={1} style={s.aircraftText}>
-        {aeronave || voo.numero_voo || "Aeronave não informada"}
+        {voo.matricula_registro || voo.numero_voo || "Aeronave não informada"}
       </Text>
 
       <View style={s.routeRow}>
