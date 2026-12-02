@@ -1,9 +1,15 @@
+import { Platform } from "react-native";
 import { getToken, notifyUnauthorized } from "./session";
-export const API_URL = (
+
+const UPSTREAM_API_URL = (
   process.env.EXPO_PUBLIC_API_URL || "https://api.share-brasil.com"
 )
   .trim()
   .replace(/\/+$/, "");
+
+// Browsers block cross-origin API responses from the dev preview; metro.config.js proxies /api instead.
+export const API_URL =
+  Platform.OS === "web" && __DEV__ ? window.location.origin : UPSTREAM_API_URL;
 export type ApiErrorCode =
   | "config"
   | "timeout"
