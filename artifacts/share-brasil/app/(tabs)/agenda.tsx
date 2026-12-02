@@ -973,7 +973,9 @@ export default function AgendaScreen() {
               <View style={{ marginBottom: 14 }}>
                 <CardVooDetalhe
                   voo={detail.voo}
-                  imagemAeronave={imagemAeronave}
+                  imagemAeronave={
+                    obterImagemAeronave(detail.voo) || imagemAeronave
+                  }
                 />
               </View>
 
