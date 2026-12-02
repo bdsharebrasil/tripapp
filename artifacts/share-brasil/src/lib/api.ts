@@ -88,22 +88,22 @@ export async function apiFetch<T>(
     headers["Content-Type"] = "application/json";
   if (typeof FormData !== "undefined" && rest.body instanceof FormData)
     delete headers["Content-Type"];
-  if (auth) {
-    const token = await getToken();
-    if (!token)
-      throw new ApiError(
-        "Entre novamente para continuar.",
-        401,
-        "unauthorized",
-      );
-    headers.Authorization = `Bearer ${token}`;
-  }
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
   if (signal?.aborted) abort();
   const timer = setTimeout(abort, timeoutMs);
   try {
+    if (auth) {
+      const token = await getToken();
+      if (!token)
+        throw new ApiError(
+          "Entre novamente para continuar.",
+          401,
+          "unauthorized",
+        );
+      headers.Authorization = `Bearer ${token}`;
+    }
     const res = await fetch(url, {
       ...rest,
       headers,
