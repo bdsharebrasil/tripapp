@@ -157,6 +157,16 @@ const formatDateEmphasis = (v?: string) => {
 
 const aircraftImageOf = (voo: Flight) => obterImagemAeronave(voo);
 
+const mesmaAeronave = (
+  aeronave: { id?: string | number | null; matricula_registro?: string | null },
+  voo: Flight,
+) =>
+  (voo.aeronave_id != null && String(aeronave.id) === String(voo.aeronave_id)) ||
+  (!!voo.matricula_registro &&
+    !!aeronave.matricula_registro &&
+    aeronave.matricula_registro.trim().toUpperCase() ===
+      voo.matricula_registro.trim().toUpperCase());
+
 const timeUntilFlight = (voo: Flight) => {
   const hora = hhmm(voo.horario_previsto_agendamento);
   const data = String(voo.data_agendada || "").slice(0, 10);
@@ -942,13 +952,11 @@ export default function AgendaScreen() {
                     onPress={() => void openFlight(f.id)}
                     isNextFlight={f.id === nextFlightId}
                     imagemAeronave={
-                      todasAeronaves.find(
-                        (aeronave) =>
-                          aeronave.id === f.aeronave_id ||
-                          (!!f.matricula_registro &&
-                            aeronave.matricula_registro.trim().toUpperCase() ===
-                              f.matricula_registro.trim().toUpperCase()),
-                      )?.url_imagem
+                      obterImagemAeronave(
+                        todasAeronaves.find((aeronave) =>
+                          mesmaAeronave(aeronave, f),
+                        ),
+                      )
                     }
                   />
                 ))

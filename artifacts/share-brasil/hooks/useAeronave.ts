@@ -310,7 +310,7 @@ export function useAeronave(
     if (id) {
       const porId =
         todasAeronaves.find(
-          (item) => item.id === id
+          (item) => String(item.id) === String(id)
         ) ?? null;
       if (porId) return porId;
     }
