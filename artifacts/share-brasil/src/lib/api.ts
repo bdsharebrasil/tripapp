@@ -1,9 +1,15 @@
+import { Platform } from "react-native";
 import { getToken, notifyUnauthorized } from "./session";
-export const API_URL = (
+
+const UPSTREAM_API_URL = (
   process.env.EXPO_PUBLIC_API_URL || "https://api.share-brasil.com"
 )
   .trim()
   .replace(/\/+$/, "");
+
+// Browsers block cross-origin API responses from the dev preview; metro.config.js proxies /api instead.
+export const API_URL =
+  Platform.OS === "web" && __DEV__ ? window.location.origin : UPSTREAM_API_URL;
 export type ApiErrorCode =
   | "config"
   | "timeout"
@@ -82,22 +88,22 @@ export async function apiFetch<T>(
     headers["Content-Type"] = "application/json";
   if (typeof FormData !== "undefined" && rest.body instanceof FormData)
     delete headers["Content-Type"];
-  if (auth) {
-    const token = await getToken();
-    if (!token)
-      throw new ApiError(
-        "Entre novamente para continuar.",
-        401,
-        "unauthorized",
-      );
-    headers.Authorization = `Bearer ${token}`;
-  }
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
   if (signal?.aborted) abort();
   const timer = setTimeout(abort, timeoutMs);
   try {
+    if (auth) {
+      const token = await getToken();
+      if (!token)
+        throw new ApiError(
+          "Entre novamente para continuar.",
+          401,
+          "unauthorized",
+        );
+      headers.Authorization = `Bearer ${token}`;
+    }
     const res = await fetch(url, {
       ...rest,
       headers,
