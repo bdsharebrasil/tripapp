@@ -9,7 +9,6 @@ import {
 } from "@/src/features/diario/modelo";
 import { avisar, confirmar } from "@/src/lib/confirmar";
 import {
-  Botao,
   Cabecalho,
   ErroConsulta,
   Tela,
@@ -34,6 +33,8 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
+import { FotoAeronave } from "@/src/components/FotoAeronave";
+import { useAeronave } from "@/hooks/useAeronave";
 
 type Lancamento = {
   perna_id: string;
@@ -838,6 +839,30 @@ function DiarioDoVoo({ vooId }: { vooId?: string }) {
     </SafeAreaView>
   );
 }
+const horasCelula = (valor?: number | null) =>
+  valor == null || !Number.isFinite(valor)
+    ? "—"
+    : `${valor.toFixed(1).replace(".", ",")} h`;
+
+function Dado({
+  rotulo,
+  valor,
+  alerta,
+}: {
+  rotulo: string;
+  valor?: string | null;
+  alerta?: boolean;
+}) {
+  return (
+    <View style={s.dado}>
+      <Text style={s.dadoRotulo}>{rotulo}</Text>
+      <Text style={[s.dadoValor, alerta && { color: "#F0C583" }]}>
+        {valor || "—"}
+      </Text>
+    </View>
+  );
+}
+
 function DiarioMensal({
   aeronaveId,
   matricula,
@@ -867,19 +892,29 @@ function DiarioMensal({
       void refetch();
     }, [refetch]),
   );
+  const cadastro = useAeronave({ id: aeronaveId, matricula }).aeronave;
   const dados = consulta.data;
+  const aeronave = dados?.aeronave;
+  const imagem = aeronave?.image_url || cadastro?.url_imagem || null;
   const diario = dados?.diario_mes;
   const anterior = dados?.meses_disponiveis.find(
     (d) => d.ano < ano || (d.ano === ano && d.mes < mes),
   );
   const referencia = diario ?? anterior;
   const fechado = Boolean(Number(diario?.fechado));
+  const disponivel = leitura(referencia, "disponivel");
+  const mesAtual = competencia === agora.toISOString().slice(0, 7);
+  const periodoTexto = periodo.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
   return (
     <Tela>
       <Cabecalho
-        titulo={dados?.aeronave.matricula_registro || matricula || "Aeronave"}
+        titulo={aeronave?.matricula_registro || matricula || "Aeronave"}
         apoio="Diário de bordo"
         voltar={() => router.back()}
+        acao={() => void refetch()}
       />
       <ScrollView
         contentContainerStyle={{ padding: 17, paddingBottom: 120 }}
@@ -890,6 +925,64 @@ function DiarioMensal({
           />
         }
       >
+        {dados && (
+          <>
+            <View style={s.cartao}>
+              <View style={s.foto}>
+                <Image
+                  source={require("../assets/images/ceu-asa.jpg")}
+                  style={s.fotoImagem}
+                  resizeMode="cover"
+                />
+                <FotoAeronave uri={imagem} style={s.fotoImagem} />
+              </View>
+              <View style={s.corpoCartao}>
+                <View style={s.cabecalhoSecao}>
+                  <Text style={s.tituloSecao}>AERONAVE</Text>
+                </View>
+                <View style={s.grade}>
+                  <Dado
+                    rotulo="MATRÍCULA"
+                    valor={aeronave?.matricula_registro || matricula}
+                  />
+                  <Dado rotulo="MODELO" valor={aeronave?.modelo} />
+                  <Dado rotulo="FABRICANTE" valor={aeronave?.fabricante} />
+                  <Dado rotulo="BASE" valor={cadastro?.base} />
+                </View>
+              </View>
+            </View>
+            <View style={s.cartao}>
+              <View style={s.corpoCartao}>
+                <View style={s.cabecalhoSecao}>
+                  <View style={s.tituloSecaoLinha}>
+                    <Icon name="clock" size={16} color="#8FB4FF" />
+                    <Text style={s.tituloSecao}>CÉLULA</Text>
+                  </View>
+                  <Text style={s.dica}>horas totais</Text>
+                </View>
+                <View style={s.grade}>
+                  <Dado
+                    rotulo="ANTERIOR"
+                    valor={horasCelula(leitura(referencia, "anterior"))}
+                  />
+                  <Dado
+                    rotulo="ATUAL"
+                    valor={horasCelula(leitura(referencia, "atual"))}
+                  />
+                  <Dado
+                    rotulo="PRÓX. REVISÃO"
+                    valor={horasCelula(leitura(referencia, "prox_revisao"))}
+                  />
+                  <Dado
+                    rotulo="DISPONÍVEL"
+                    valor={horasCelula(disponivel)}
+                    alerta={disponivel != null && disponivel <= 0}
+                  />
+                </View>
+              </View>
+            </View>
+          </>
+        )}
         <View style={s.periodoRow}>
           <Toque
             style={s.periodoBotao}
@@ -899,17 +992,15 @@ function DiarioMensal({
           >
             <Icon name="chevron-left" />
           </Toque>
-          <Text style={s.periodoTexto}>
-            {periodo.toLocaleDateString("pt-BR", {
-              month: "long",
-              year: "numeric",
-            })}
-          </Text>
+          <View style={s.periodoCentro}>
+            <Text style={s.periodoRotulo}>PERÍODO DO DIÁRIO</Text>
+            <Text style={s.periodoTexto}>{periodoTexto}</Text>
+          </View>
           <Toque
-            style={s.periodoBotao}
+            style={[s.periodoBotao, mesAtual && { opacity: 0.35 }]}
             accessibilityLabel="Próximo mês"
             accessibilityRole="button"
-            disabled={competencia >= agora.toISOString().slice(0, 7)}
+            disabled={mesAtual}
             onPress={() => setPeriodo(new Date(ano, mes, 1))}
           >
             <Icon name="chevron-right" />
@@ -930,46 +1021,41 @@ function DiarioMensal({
                 {String(anterior.mes).padStart(2, "0")}/{anterior.ano}
               </Text>
             )}
-            <View style={s.historyMetrics}>
-              {(
-                [
-                  ["atual", "CÉLULA ATUAL"],
-                  ["prox_revisao", "PRÓXIMA REVISÃO"],
-                  ["anterior", "CÉLULA ANTERIOR"],
-                  ["disponivel", "DISPONÍVEL"],
-                ] as const
-              ).map(([campo, label]) => (
-                <View key={campo} style={s.historyMetric}>
-                  <Text style={s.historyMetricLabel}>{label}</Text>
-                  <Text style={s.historyMetricValue}>
-                    {horasDecimais(leitura(referencia, campo))}
-                  </Text>
-                </View>
-              ))}
+            {fechado && <Text style={s.note}>Diário do mês fechado.</Text>}
+            <View style={s.cabecalhoLancamentos}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.tituloLancamentos}>Lançamentos</Text>
+                <Text style={s.note}>
+                  {mesAtual ? "Mês atual" : periodoTexto} ·{" "}
+                  {dados.lancamentos.length}{" "}
+                  {dados.lancamentos.length === 1 ? "registro" : "registros"}
+                </Text>
+              </View>
+              {!fechado && (
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel="Novo lançamento"
+                  style={s.botaoNovo}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/novo-lancamento",
+                      params: {
+                        aeronaveId,
+                        competencia,
+                        matricula: dados.aeronave.matricula_registro,
+                        diarioMesId: diario?.id || "",
+                        modoAnterior: anterior
+                          ? anterior.modo_celula || "tempo_total"
+                          : "",
+                      },
+                    })
+                  }
+                >
+                  <Icon name="plus" size={16} color={tema.sobreDestaque} />
+                  <Text style={s.botaoNovoTexto}>Novo lançamento</Text>
+                </Toque>
+              )}
             </View>
-            {fechado ? (
-              <Text style={s.note}>Diário do mês fechado.</Text>
-            ) : (
-              <Botao
-                texto="Lançar horas de voo"
-                icone="plus"
-                onPress={() =>
-                  router.push({
-                    pathname: "/novo-lancamento",
-                    params: {
-                      aeronaveId,
-                      competencia,
-                      matricula: dados.aeronave.matricula_registro,
-                      diarioMesId: diario?.id || "",
-                      modoAnterior: anterior
-                        ? anterior.modo_celula || "tempo_total"
-                        : "",
-                    },
-                  })
-                }
-              />
-            )}
-            <Text style={s.section}>LANÇAMENTOS DO MÊS</Text>
             {!dados.lancamentos.length && (
               <Text style={s.note}>Nenhum lançamento neste mês.</Text>
             )}
@@ -1040,7 +1126,7 @@ const s = StyleSheet.create({
   },
   title: { color: "#fff", fontSize: 24, fontWeight: "800", marginTop: 5 },
   periodoRow: {
-    height: 52,
+    minHeight: 64,
     borderRadius: 16,
     backgroundColor: tema.superficie,
     borderWidth: 1,
@@ -1064,32 +1150,82 @@ const s = StyleSheet.create({
     fontSize: 14,
     textTransform: "capitalize",
   },
-  historyMetrics: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 12,
+  periodoCentro: { flex: 1, alignItems: "center", gap: 2 },
+  periodoRotulo: {
+    color: tema.suave,
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.8,
   },
-  historyMetric: {
-    flexBasis: "48%",
-    flexGrow: 1,
-    borderRadius: 12,
+  cartao: {
+    borderRadius: 20,
     backgroundColor: tema.superficie,
     borderWidth: 1,
     borderColor: tema.borda,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    overflow: "hidden",
+    marginBottom: 12,
   },
-  historyMetricLabel: {
+  foto: { height: 190, backgroundColor: tema.elevado },
+  fotoImagem: { position: "absolute", width: "100%", height: "100%" },
+  corpoCartao: { padding: 14 },
+  cabecalhoSecao: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  tituloSecao: {
+    color: "#8FB4FF",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 1.6,
+  },
+  tituloSecaoLinha: { flexDirection: "row", alignItems: "center", gap: 8 },
+  dica: { color: tema.suave, fontSize: 11 },
+  grade: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  dado: {
+    flexBasis: "48%",
+    flexGrow: 1,
+    borderRadius: 12,
+    backgroundColor: tema.fundo,
+    borderWidth: 1,
+    borderColor: tema.borda,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  dadoRotulo: {
     color: tema.suave,
-    fontSize: 8,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.4,
   },
-  historyMetricValue: {
+  dadoValor: {
     color: tema.texto,
-    fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontSize: 15,
+    fontWeight: "800",
     marginTop: 4,
+  },
+  cabecalhoLancamentos: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  tituloLancamentos: { color: tema.texto, fontSize: 18, fontWeight: "800" },
+  botaoNovo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 42,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: tema.verde,
+  },
+  botaoNovoTexto: {
+    color: tema.sobreDestaque,
+    fontSize: 13,
+    fontWeight: "800",
   },
   summary: {
     backgroundColor: tema.superficie,
