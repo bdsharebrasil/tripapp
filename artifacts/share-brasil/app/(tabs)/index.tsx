@@ -22,7 +22,6 @@ import {
   type Icone,
 } from "@/src/components/ui";
 import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
-import { useAeronave } from "@/hooks/useAeronave";
 
 type Voo = {
   id: string;
@@ -226,7 +225,6 @@ const tempoParaPartida = (v: Voo) => {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { todasAeronaves } = useAeronave();
   const [perfil, setPerfil] = useState<PerfilCompleto | null>(null);
   const [voos, setVoos] = useState<Voo[] | null>(null);
   const [relatorios, setRelatorios] = useState<RelatorioDespesa[]>([]);
@@ -306,15 +304,7 @@ export default function HomeScreen() {
   const proximoAtivo =
     !!proximo && EM_OPERACAO.has(normalizarStatus(proximo.status));
   const contagem = proximo && !proximoAtivo ? tempoParaPartida(proximo) : null;
-  const aeronaveDoProximo = todasAeronaves.find(
-    (aeronave) =>
-      aeronave.id === proximo?.aeronave_id ||
-      (!!proximo?.matricula_registro &&
-        aeronave.matricula_registro.trim().toUpperCase() ===
-          proximo.matricula_registro.trim().toUpperCase()),
-  );
-  const fotoAeronave =
-    obterImagemAeronave(proximo) || obterImagemAeronave(aeronaveDoProximo);
+  const fotoAeronave = obterImagemAeronave(proximo);
   const matriculaProximo =
     proximo?.matricula_registro || proximo?.aeronave?.matricula || "PR-SHB";
   const modeloProximo =

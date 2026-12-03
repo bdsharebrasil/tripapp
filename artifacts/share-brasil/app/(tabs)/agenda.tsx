@@ -17,6 +17,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -33,7 +39,6 @@ import { FotoAeronave } from "@/src/components/FotoAeronave";
 import { apiFetch } from "@/src/lib/api";
 import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
 import { abrirBriefingPdf } from "@/src/lib/briefing-pdf";
-import { useAeronave } from "@/hooks/useAeronave";
 
 type Flight = {
   id: string;
@@ -131,6 +136,12 @@ const MESES_CURTOS = [
   "Nov",
   "Dez",
 ];
+const FILTERS = [
+  ["todos", "Todos"],
+  ["aprovar", "A aprovar"],
+  ["aprovados", "Aprovados"],
+  ["historico", "Histórico"],
+] as const;
 
 const hhmm = (v?: string | null) =>
   v ? String(v).match(/(\d{2}:\d{2})/)?.[1] || "" : "";
@@ -148,7 +159,9 @@ const formatDateFull = (v?: string) =>
   v ? v.slice(0, 10).split("-").reverse().join("/") : "—";
 
 const formatDateEmphasis = (v?: string) => {
-  const [year, month, day] = String(v || "").slice(0, 10).split("-");
+  const [year, month, day] = String(v || "")
+    .slice(0, 10)
+    .split("-");
   const monthLabel = MESES_CURTOS[Number(month) - 1];
   return year && day && monthLabel
     ? `${day} ${monthLabel.toUpperCase()} ${year}`
@@ -156,16 +169,6 @@ const formatDateEmphasis = (v?: string) => {
 };
 
 const aircraftImageOf = (voo: Flight) => obterImagemAeronave(voo);
-
-const mesmaAeronave = (
-  aeronave: { id?: string | number | null; matricula_registro?: string | null },
-  voo: Flight,
-) =>
-  (voo.aeronave_id != null && String(aeronave.id) === String(voo.aeronave_id)) ||
-  (!!voo.matricula_registro &&
-    !!aeronave.matricula_registro &&
-    aeronave.matricula_registro.trim().toUpperCase() ===
-      voo.matricula_registro.trim().toUpperCase());
 
 const timeUntilFlight = (voo: Flight) => {
   const hora = hhmm(voo.horario_previsto_agendamento);
@@ -188,6 +191,63 @@ const dateKey = (d: Date) =>
     String(d.getMonth() + 1).padStart(2, "0"),
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
+
+function DiaAgenda({
+  data,
+  selecionado,
+  temVoo,
+  onPress,
+}: {
+  data: string;
+  selecionado: boolean;
+  temVoo: boolean;
+  onPress: () => void;
+}) {
+  const escala = useSharedValue(selecionado ? 1.04 : 1);
+  const estiloAnimado = useAnimatedStyle(() => ({
+    transform: [{ scale: escala.value }],
+  }));
+  const dataLocal = new Date(`${data}T12:00:00`);
+  const dia = dataLocal
+    .toLocaleDateString("pt-BR", { weekday: "short" })
+    .replace(".", "");
+
+  useEffect(() => {
+    escala.value = withSpring(selecionado ? 1.04 : 1, {
+      damping: 16,
+      stiffness: 220,
+    });
+  }, [escala, selecionado]);
+
+  return (
+    <Toque
+      accessibilityRole="button"
+      accessibilityLabel={dataLocal.toLocaleDateString("pt-BR", {
+        dateStyle: "full",
+      })}
+      accessibilityState={{ selected: selecionado }}
+      haptico="selecao"
+      onPress={onPress}
+      style={s.dayPillTouch}
+    >
+      <Animated.View
+        style={[s.dayPill, selecionado && s.dayPillSelected, estiloAnimado]}
+      >
+        <Text style={[s.dayNumber, selecionado && s.dayTextSelected]}>
+          {Number(data.slice(-2))}
+        </Text>
+        <Text style={[s.dayName, selecionado && s.dayTextSelected]}>{dia}</Text>
+        <View
+          style={[
+            s.dayDot,
+            temVoo && s.dayDotVisible,
+            selecionado && temVoo && s.dayDotSelected,
+          ]}
+        />
+      </Animated.View>
+    </Toque>
+  );
+}
 
 const flightDurationMinutes = (voo: Flight) => {
   const minutes = Number(voo.duracao_minutos);
@@ -306,11 +366,13 @@ function getStatusBadge(status?: string) {
 function CardVooItem({
   voo,
   onPress,
+  onOpenPreparation,
   isNextFlight = false,
   imagemAeronave,
 }: {
   voo: Flight;
   onPress?: () => void;
+  onOpenPreparation?: () => void;
   isNextFlight?: boolean;
   imagemAeronave?: string | null;
 }) {
@@ -346,89 +408,100 @@ function CardVooItem({
         </View>
       </View>
       <View style={s.flightCardContent}>
-      <View style={s.cardTopRow}>
-        <View style={{ flex: 1 }}>
-          {(isNextFlight || isActive) && (
-            <Text style={s.kicker}>
-              {isActive
-                ? "EM OPERAÇÃO"
-                : countdown
-                  ? `PRÓXIMO VOO · EM ${countdown}`
-                  : "PRÓXIMO VOO"}
+        <View style={s.cardTopRow}>
+          <View style={{ flex: 1 }}>
+            {(isNextFlight || isActive) && (
+              <Text style={s.kicker}>
+                {isActive
+                  ? "EM OPERAÇÃO"
+                  : countdown
+                    ? `PRÓXIMO VOO · EM ${countdown}`
+                    : "PRÓXIMO VOO"}
+              </Text>
+            )}
+            <Text style={s.dateLabel}>DATA DO VOO</Text>
+            <Text style={s.dateValue}>
+              {formatDateEmphasis(voo.data_agendada)}
             </Text>
-          )}
-          <Text style={s.dateLabel}>DATA DO VOO</Text>
-          <Text style={s.dateValue}>
-            {formatDateEmphasis(voo.data_agendada)}
-          </Text>
-        </View>
-        <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
-          <Text style={[s.statusBadgeText, { color: badge.color }]}>
-            {badge.label}
-          </Text>
-        </View>
-      </View>
-
-      <Text numberOfLines={1} style={s.aircraftText}>
-        {voo.matricula_registro || voo.numero_voo || "Aeronave não informada"}
-      </Text>
-
-      <View style={s.routeRow}>
-        <View style={s.airportCol}>
-          <Text style={s.icaoCode}>{voo.origem || "----"}</Text>
-          <Text numberOfLines={1} style={s.cityText}>
-            {voo.origem_cidade || "Origem"}
-          </Text>
-          <Text style={s.airportTime}>{horaZ ? `${horaZ} LT` : "—"}</Text>
-        </View>
-
-        <View style={s.routeCenter}>
-          <View style={s.routeLineWrap}>
-            <View style={s.routeDot} />
-            <View style={s.dashedLine} />
-            <Icon name="airplane" size={18} color={CORES.azul} />
-            <View style={s.dashedLine} />
-            <View style={s.routeDot} />
           </View>
-          <Text style={s.routeMeta}>{formatDuration(voo)}</Text>
+          <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[s.statusBadgeText, { color: badge.color }]}>
+              {badge.label}
+            </Text>
+          </View>
         </View>
 
-        <View style={[s.airportCol, { alignItems: "flex-end" }]}>
-          <Text style={s.icaoCode}>{voo.destino || "----"}</Text>
-          <Text numberOfLines={1} style={s.cityText}>
-            {voo.destino_cidade || "Destino"}
-          </Text>
-        </View>
-      </View>
+        <Text numberOfLines={1} style={s.aircraftText}>
+          {voo.matricula_registro || voo.numero_voo || "Aeronave não informada"}
+        </Text>
 
-      <View style={s.flightMetaRow}>
-        <View style={s.flightMetaCard}>
-          <Text style={s.footerLabel}>SOLICITAÇÃO</Text>
-          <Text numberOfLines={1} style={s.footerValue}>
-            {voo.solicitacao_id || "—"}
-          </Text>
+        <View style={s.routeRow}>
+          <View style={s.airportCol}>
+            <Text style={s.icaoCode}>{voo.origem || "----"}</Text>
+            <Text numberOfLines={1} style={s.cityText}>
+              {voo.origem_cidade || "Origem"}
+            </Text>
+            <Text style={s.airportTime}>{horaZ ? `${horaZ} LT` : "—"}</Text>
+          </View>
+
+          <View style={s.routeCenter}>
+            <View style={s.routeLineWrap}>
+              <View style={s.routeDot} />
+              <View style={s.dashedLine} />
+              <Icon name="airplane" size={18} color={CORES.azul} />
+              <View style={s.dashedLine} />
+              <View style={s.routeDot} />
+            </View>
+            <Text style={s.routeMeta}>{formatDuration(voo)}</Text>
+          </View>
+
+          <View style={[s.airportCol, { alignItems: "flex-end" }]}>
+            <Text style={s.icaoCode}>{voo.destino || "----"}</Text>
+            <Text numberOfLines={1} style={s.cityText}>
+              {voo.destino_cidade || "Destino"}
+            </Text>
+          </View>
         </View>
-        <View style={s.flightMetaCard}>
-          <Text style={s.footerLabel}>PAX</Text>
-          <Text style={s.footerValue}>
-            {voo.numero_passageiros ?? "—"}
-          </Text>
+
+        <View style={s.flightMetaRow}>
+          <View style={s.flightMetaCard}>
+            <Text style={s.footerLabel}>SOLICITAÇÃO</Text>
+            <Text numberOfLines={1} style={s.footerValue}>
+              {voo.solicitacao_id || "—"}
+            </Text>
+          </View>
+          <View style={s.flightMetaCard}>
+            <Text style={s.footerLabel}>PAX</Text>
+            <Text style={s.footerValue}>{voo.numero_passageiros ?? "—"}</Text>
+          </View>
         </View>
-      </View>
       </View>
     </View>
   );
 
   if (!onPress) return content;
   return (
-    <Toque
-      accessibilityRole="button"
-      accessibilityLabel={`Detalhes do voo ${voo.numero_voo || voo.origem || ""}`}
-      onPress={onPress}
-      style={{ marginBottom: 14 }}
-    >
-      {content}
-    </Toque>
+    <View style={s.flightCardGroup}>
+      <Toque
+        accessibilityRole="button"
+        accessibilityLabel={`Detalhes do voo ${voo.numero_voo || voo.origem || ""}`}
+        onPress={onPress}
+      >
+        {content}
+      </Toque>
+      {onOpenPreparation && (
+        <Toque
+          accessibilityRole="button"
+          accessibilityLabel={`Abrir voo ${voo.numero_voo || voo.origem || ""}`}
+          haptico="selecao"
+          onPress={onOpenPreparation}
+          style={s.openFlightAction}
+        >
+          <Text style={s.openFlightText}>Abrir voo</Text>
+          <Icon name="arrow-right" size={16} color={CORES.amareloTexto} />
+        </Toque>
+      )}
+    </View>
   );
 }
 
@@ -499,10 +572,6 @@ function CardVooDetalhe({
           {formatDateEmphasis(voo.data_agendada)}
         </Text>
       </View>
-
-      <Text selectable style={{ fontSize: 10, color: CORES.textoSecundario, marginTop: 8 }}>
-        {`URL imagem: ${photo || "não encontrada"}`}
-      </Text>
     </View>
   );
 }
@@ -511,10 +580,22 @@ export default function AgendaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { vooId } = useLocalSearchParams<{ vooId?: string }>();
-  const [day, setDay] = useState(today());
   const [filter, setFilter] = useState<
     "todos" | "aprovar" | "aprovados" | "historico"
   >("todos");
+  const [filterWidth, setFilterWidth] = useState(0);
+  const filterOffset = useSharedValue(0);
+  const filterIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: filterOffset.value }],
+  }));
+  const [detailTab, setDetailTab] = useState<
+    "checklist" | "briefing" | "horarios"
+  >("checklist");
+  const [detailTabWidth, setDetailTabWidth] = useState(0);
+  const detailTabOffset = useSharedValue(0);
+  const detailTabIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: detailTabOffset.value }],
+  }));
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -526,12 +607,7 @@ export default function AgendaScreen() {
   const listedSelectedFlight = selected
     ? flights.find((flight) => flight.id === selected.voo.id)
     : undefined;
-  const { imagem: imagemAeronave, todasAeronaves } = useAeronave({
-    id: selected?.voo.aeronave_id || listedSelectedFlight?.aeronave_id,
-    matricula:
-      selected?.voo.matricula_registro ||
-      listedSelectedFlight?.matricula_registro,
-  });
+  const imagemAeronave = obterImagemAeronave(listedSelectedFlight);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [openingBriefing, setOpeningBriefing] = useState(false);
@@ -585,6 +661,7 @@ export default function AgendaScreen() {
 
   const openFlight = async (id: string, refresh = false) => {
     if (!refresh) setLoading(true);
+    if (!refresh) setDetailTab("checklist");
     setError("");
     try {
       setSelected(
@@ -608,7 +685,9 @@ export default function AgendaScreen() {
     const currentImage = aircraftImageOf(selected.voo);
     if (currentImage) return;
 
-    const listedFlight = flights.find((flight) => flight.id === selected.voo.id);
+    const listedFlight = flights.find(
+      (flight) => flight.id === selected.voo.id,
+    );
     const listedImage = listedFlight && aircraftImageOf(listedFlight);
     if (!listedImage) return;
 
@@ -789,6 +868,42 @@ export default function AgendaScreen() {
       ),
     ),
   ];
+  const dateAnchor = new Date(`${selectedDate || today()}T12:00:00`);
+  const calendarDays = Array.from({ length: 7 }, (_, index) =>
+    dateKey(
+      new Date(
+        dateAnchor.getFullYear(),
+        dateAnchor.getMonth(),
+        dateAnchor.getDate() + index - 3,
+        12,
+      ),
+    ),
+  );
+  const filterIndex = FILTERS.findIndex(([id]) => id === filter);
+  const filterSegmentWidth = Math.max(0, (filterWidth - 10) / FILTERS.length);
+  const detailTabOptions = [
+    ["checklist", "Checklist"],
+    ["briefing", "Briefing"],
+    ["horarios", "Horários"],
+  ] as const;
+  const detailTabIndex = detailTabOptions.findIndex(([id]) => id === detailTab);
+  const detailTabSegmentWidth = Math.max(0, (detailTabWidth - 10) / 3);
+
+  useEffect(() => {
+    if (filterSegmentWidth > 0)
+      filterOffset.value = withSpring(filterIndex * filterSegmentWidth, {
+        damping: 18,
+        stiffness: 220,
+      });
+  }, [filterIndex, filterOffset, filterSegmentWidth]);
+
+  useEffect(() => {
+    if (detailTabSegmentWidth > 0)
+      detailTabOffset.value = withSpring(
+        detailTabIndex * detailTabSegmentWidth,
+        { damping: 18, stiffness: 220 },
+      );
+  }, [detailTabIndex, detailTabOffset, detailTabSegmentWidth]);
 
   return (
     <SafeAreaView edges={["top"]} style={s.root}>
@@ -802,26 +917,18 @@ export default function AgendaScreen() {
       ) : (
         <View style={s.header}>
           <View>
-            <Text style={s.headerTitle}>Meus Voos</Text>
+            <Text style={s.headerTitle}>Agenda de Voo</Text>
           </View>
           <View style={s.headerActions}>
             <Toque
               accessibilityRole="button"
-              accessibilityLabel="Filtrar por data"
+              accessibilityLabel="Criar agendamento"
               onPress={() => {
-                setCalendarMonth(day.slice(0, 7));
-                setMonthPickerOpen(true);
+                router.push("/criar-agendamento");
               }}
-              style={[
-                s.circleBtn,
-                selectedDate && { borderColor: CORES.amarelo },
-              ]}
+              style={s.circleBtn}
             >
-              <Icon
-                name="calendar"
-                size={19}
-                color={selectedDate ? CORES.amarelo : "#FFFFFF"}
-              />
+              <Icon name="plus" size={21} color="#FFFFFF" />
             </Toque>
             <Toque
               accessibilityRole="button"
@@ -839,6 +946,66 @@ export default function AgendaScreen() {
               />
             </Toque>
           </View>
+        </View>
+      )}
+
+      {!detail && (
+        <View style={s.calendarStrip}>
+          <Toque
+            accessibilityRole="button"
+            accessibilityLabel="Escolher mês"
+            haptico={false}
+            onPress={() => {
+              setCalendarMonth((selectedDate || today()).slice(0, 7));
+              setMonthPickerOpen(true);
+            }}
+            style={s.monthHeading}
+          >
+            <Text style={s.monthTitle}>
+              {dateAnchor.toLocaleDateString("pt-BR", {
+                month: "long",
+                year: "numeric",
+              })}
+            </Text>
+            <Icon name="chevron-down" size={16} color={CORES.muted} />
+          </Toque>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.dayPills}
+          >
+            {calendarDays.map((date) => (
+              <DiaAgenda
+                key={date}
+                data={date}
+                selecionado={selectedDate === date}
+                temVoo={flights.some(
+                  (flight) => flight.data_agendada?.slice(0, 10) === date,
+                )}
+                onPress={() => {
+                  setSelectedDate(date);
+                  setCalendarMonth(date.slice(0, 7));
+                }}
+              />
+            ))}
+            <Toque
+              accessibilityRole="button"
+              accessibilityLabel="Mostrar todos os dias"
+              haptico="selecao"
+              onPress={() => {
+                setSelectedDate(null);
+              }}
+              style={[
+                s.dayPill,
+                s.allDaysPill,
+                !selectedDate && s.dayPillSelected,
+              ]}
+            >
+              <Text style={[s.allDaysText, !selectedDate && s.dayTextSelected]}>
+                Todos
+              </Text>
+            </Toque>
+          </ScrollView>
         </View>
       )}
 
@@ -896,38 +1063,49 @@ export default function AgendaScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={s.filterScroll}
+                style={s.filterScroll}
+                contentContainerStyle={s.filterBar}
+                onLayout={(event) =>
+                  setFilterWidth(event.nativeEvent.layout.width)
+                }
               >
-                {(
-                  [
-                    ["todos", "Todos"],
-                    ["aprovar", "A aprovar"],
-                    ["aprovados", "Aprovados"],
-                    ["historico", "Histórico"],
-                  ] as const
-                ).map(([id, label]) => {
-                  const active = filter === id;
-                  return (
-                    <Toque
-                      key={id}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setFilter(id);
-                        setSelectedDate(null);
-                      }}
-                      style={[s.filterPill, active && s.filterPillActive]}
-                    >
-                      <Text
-                        style={[
-                          s.filterPillText,
-                          active && s.filterPillTextActive,
-                        ]}
+                <View style={s.filterTrack}>
+                  {filterSegmentWidth > 0 && (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        s.filterIndicator,
+                        { width: filterSegmentWidth },
+                        filterIndicatorStyle,
+                      ]}
+                    />
+                  )}
+                  {FILTERS.map(([id, label]) => {
+                    const active = filter === id;
+                    return (
+                      <Toque
+                        key={id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        haptico="selecao"
+                        onPress={() => {
+                          setFilter(id);
+                          setSelectedDate(null);
+                        }}
+                        style={s.filterSegment}
                       >
-                        {label}
-                      </Text>
-                    </Toque>
-                  );
-                })}
+                        <Text
+                          style={[
+                            s.filterSegmentText,
+                            active && s.filterSegmentTextActive,
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </Toque>
+                    );
+                  })}
+                </View>
               </ScrollView>
 
               {selectedDate ? (
@@ -945,21 +1123,26 @@ export default function AgendaScreen() {
               ) : null}
 
               {visible.length ? (
-                visible.map((f) => (
-                  <CardVooItem
-                    key={f.id}
-                    voo={f}
-                    onPress={() => void openFlight(f.id)}
-                    isNextFlight={f.id === nextFlightId}
-                    imagemAeronave={
-                      obterImagemAeronave(
-                        todasAeronaves.find((aeronave) =>
-                          mesmaAeronave(aeronave, f),
-                        ),
-                      )
-                    }
-                  />
-                ))
+                <Animated.View
+                  key={`${filter}-${selectedDate || "all"}`}
+                  entering={FadeInDown.duration(260)}
+                >
+                  {visible.map((f) => (
+                    <CardVooItem
+                      key={f.id}
+                      voo={f}
+                      onPress={() => void openFlight(f.id)}
+                      onOpenPreparation={() =>
+                        router.push({
+                          pathname: "/preparacao-voo",
+                          params: { id: f.id },
+                        })
+                      }
+                      isNextFlight={f.id === nextFlightId}
+                      imagemAeronave={obterImagemAeronave(f)}
+                    />
+                  ))}
+                </Animated.View>
               ) : (
                 <Vazio
                   icone="calendar"
@@ -986,156 +1169,235 @@ export default function AgendaScreen() {
                 }),
               )}
 
-              <Text style={s.section}>PREPARAÇÃO E BRIEFING</Text>
-              <View style={s.panel}>
-                <Text style={s.rowTitle}>Informações do briefing</Text>
-                <Text style={[s.secondary, { marginTop: 6 }]}>
-                  {detail.voo.mensagem ||
-                    "Nenhuma observação operacional cadastrada."}
-                </Text>
-                <Text style={[s.secondary, { marginTop: 6 }]}>
-                  Piloto: {detail.voo.piloto_nome || "—"} · Copiloto:{" "}
-                  {detail.voo.copiloto_nome || "—"}
-                </Text>
+              <View
+                onLayout={(event) =>
+                  setDetailTabWidth(event.nativeEvent.layout.width)
+                }
+                style={s.detailTabTrack}
+              >
+                {detailTabSegmentWidth > 0 && (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      s.filterIndicator,
+                      { width: detailTabSegmentWidth },
+                      detailTabIndicatorStyle,
+                    ]}
+                  />
+                )}
+                {detailTabOptions.map(([id, label]) => {
+                  const active = detailTab === id;
+                  return (
+                    <Toque
+                      key={id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      haptico="selecao"
+                      onPress={() => setDetailTab(id)}
+                      style={s.filterSegment}
+                    >
+                      <Text
+                        style={[
+                          s.filterSegmentText,
+                          active && s.filterSegmentTextActive,
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                    </Toque>
+                  );
+                })}
               </View>
 
-              {action("Checklist pré-voo", "check-square", () =>
-                router.push({
-                  pathname: "/preparacao-voo",
-                  params: { id: detail.voo.id },
-                }),
-              )}
-              <View style={{ height: 10 }} />
-              {action(
-                openingBriefing
-                  ? "Abrindo briefing PDF…"
-                  : "Abrir briefing em PDF",
-                "file-text",
-                () => void openBriefing(detail.voo),
-              )}
-              <View style={{ height: 10 }} />
-              {action(
-                "Diário de Bordo · completar e assinar",
-                "book-open",
-                () =>
-                  router.push({
-                    pathname: "/diario-bordo",
-                    params: { vooId: detail.voo.id },
-                  }),
-              )}
-
-              <Text style={s.section}>HOSPEDAGEM DA TRIPULAÇÃO</Text>
-              {detail.hospedagens.length ? (
-                detail.hospedagens.map((h, i) => (
-                  <View key={i} style={s.panel}>
-                    {Object.entries(h)
-                      .filter(([, v]) => v != null && typeof v !== "object")
-                      .map(([k, v]) => (
-                        <Text key={k} style={s.secondary}>
-                          {k.replace(/_/g, " ")}: {String(v)}
-                        </Text>
-                      ))}
-                  </View>
-                ))
-              ) : (
-                <View style={s.panel}>
-                  <Text style={s.secondary}>
-                    Nenhuma hospedagem vinculada a este voo.
-                  </Text>
-                </View>
-              )}
-
-              <View style={{ height: 10 }} />
-              <Toque
-                accessibilityRole="button"
-                accessibilityLabel="Criar nova perna nesta solicitação"
-                onPress={() => {
-                  const jornada = detail.jornadas[0];
-                  const ultimaPerna = jornada?.pernas?.[jornada.pernas.length - 1];
-                  router.push({
-                    pathname: "/criar-agendamento",
-                    params: {
-                      vooId: detail.voo.id,
-                      solicitacaoId: detail.voo.solicitacao_id || detail.voo.id,
-                      jornadaId: jornada?.id || "",
-                      aeronaveId: detail.voo.aeronave_id || "",
-                      clienteId: detail.voo.cliente_id || "",
-                      socioId: detail.voo.socio_id || "",
-                      origem: ultimaPerna?.destino || detail.voo.destino || "",
-                      destino: "",
-                      data: detail.voo.data_agendada?.slice(0, 10) || today(),
-                    },
-                  });
-                }}
-                style={[s.action, { backgroundColor: CORES.azul, borderColor: CORES.azul, marginBottom: 14 }]}
+              <Animated.View
+                key={detailTab}
+                entering={FadeInDown.duration(260)}
+                style={s.detailTabContent}
               >
-                <Icon name="plus-circle" size={18} color="#fff" />
-                <Text style={[s.actionText, { color: "#FFFFFF" }]}>Nova perna nesta solicitação</Text>
-              </Toque>
+                {detailTab === "checklist" && (
+                  <>
+                    <Text style={s.section}>PREPARAÇÃO DA AERONAVE</Text>
+                    <View style={s.panel}>
+                      <Text style={s.rowTitle}>Checklist pré-voo</Text>
+                      <Text style={[s.secondary, { marginTop: 6 }]}>
+                        Confira a aeronave e a tripulação antes da operação.
+                      </Text>
+                    </View>
+                    {action("Abrir checklist", "check-square", () =>
+                      router.push({
+                        pathname: "/preparacao-voo",
+                        params: { id: detail.voo.id },
+                      }),
+                    )}
+                  </>
+                )}
 
-              <Text style={s.section}>HORÁRIOS · UTC</Text>
-              {detail.jornadas.length ? (
-                detail.jornadas.map((j) => (
-                  <View key={j.id} style={s.panel}>
-                    <Text style={s.rowTitle}>Jornada · {j.status}</Text>
-                    {(j.pernas || []).map((leg) => (
-                      <View key={leg.id} style={s.leg}>
-                        <Text style={s.rowTitle}>
-                          Perna {leg.numero} · {leg.origem} → {leg.destino}
-                        </Text>
+                {detailTab === "briefing" && (
+                  <>
+                    <Text style={s.section}>BRIEFING E TRIPULAÇÃO</Text>
+                    <View style={s.panel}>
+                      <Text style={s.rowTitle}>Informações do briefing</Text>
+                      <Text style={[s.secondary, { marginTop: 6 }]}>
+                        {detail.voo.mensagem ||
+                          "Nenhuma observação operacional cadastrada."}
+                      </Text>
+                      <Text style={[s.secondary, { marginTop: 6 }]}>
+                        Piloto: {detail.voo.piloto_nome || "—"} · Copiloto:{" "}
+                        {detail.voo.copiloto_nome || "—"}
+                      </Text>
+                    </View>
+                    {action(
+                      openingBriefing
+                        ? "Abrindo briefing PDF…"
+                        : "Abrir briefing em PDF",
+                      "file-text",
+                      () => void openBriefing(detail.voo),
+                    )}
+
+                    <Text style={s.section}>HOSPEDAGEM DA TRIPULAÇÃO</Text>
+                    {detail.hospedagens.length ? (
+                      detail.hospedagens.map((h, i) => (
+                        <View key={i} style={s.panel}>
+                          {Object.entries(h)
+                            .filter(
+                              ([, value]) =>
+                                value != null && typeof value !== "object",
+                            )
+                            .map(([key, value]) => (
+                              <Text key={key} style={s.secondary}>
+                                {key.replace(/_/g, " ")}: {String(value)}
+                              </Text>
+                            ))}
+                        </View>
+                      ))
+                    ) : (
+                      <View style={s.panel}>
                         <Text style={s.secondary}>
-                          AC {hhmm(leg.horario_ac) || "—"} · DEP{" "}
-                          {hhmm(leg.horario_dep) || "—"} · POU{" "}
-                          {hhmm(leg.horario_pouso) || "—"} · COR{" "}
-                          {hhmm(leg.horario_corte) || "—"}
+                          Nenhuma hospedagem vinculada a este voo.
                         </Text>
-                        <Text
-                          style={[
-                            s.secondary,
-                            {
-                              color:
-                                leg.diario_confirmado || leg.diario_assinado_pic
-                                  ? CORES.verde
-                                  : CORES.amarelo,
-                            },
-                          ]}
-                        >
-                          {leg.diario_confirmado || leg.diario_assinado_pic
-                            ? "DIÁRIO ASSINADO"
-                            : leg.lancamento_diario_id
-                              ? "DIÁRIO EM RASCUNHO"
-                              : "DIÁRIO AGUARDANDO SINCRONIZAÇÃO"}
-                        </Text>
-                        {!leg.diario_confirmado &&
-                        !leg.diario_assinado_pic &&
-                        !leg.diario_fechado ? (
-                          <Toque
-                            onPress={() => {
-                              setEditing({ journeyId: j.id, leg });
-                              setTimes({
-                                horario_ac: hhmm(leg.horario_ac),
-                                horario_dep: hhmm(leg.horario_dep),
-                                horario_pouso: hhmm(leg.horario_pouso),
-                                horario_corte: hhmm(leg.horario_corte),
-                              });
-                            }}
-                          >
-                            <Text style={s.link}>
-                              Registrar / corrigir horários
-                            </Text>
-                          </Toque>
-                        ) : null}
                       </View>
-                    ))}
-                  </View>
-                ))
-              ) : (
-                <View style={s.panel}>
-                  <Text style={s.secondary}>
-                    Nenhuma jornada registrada para este voo.
-                  </Text>
-                </View>
-              )}
+                    )}
+
+                    <Toque
+                      accessibilityRole="button"
+                      accessibilityLabel="Criar nova perna nesta solicitação"
+                      onPress={() => {
+                        const jornada = detail.jornadas[0];
+                        const ultimaPerna =
+                          jornada?.pernas?.[jornada.pernas.length - 1];
+                        router.push({
+                          pathname: "/criar-agendamento",
+                          params: {
+                            vooId: detail.voo.id,
+                            solicitacaoId:
+                              detail.voo.solicitacao_id || detail.voo.id,
+                            jornadaId: jornada?.id || "",
+                            aeronaveId: detail.voo.aeronave_id || "",
+                            clienteId: detail.voo.cliente_id || "",
+                            socioId: detail.voo.socio_id || "",
+                            origem:
+                              ultimaPerna?.destino || detail.voo.destino || "",
+                            destino: "",
+                            data:
+                              detail.voo.data_agendada?.slice(0, 10) || today(),
+                          },
+                        });
+                      }}
+                      style={[
+                        s.action,
+                        {
+                          backgroundColor: CORES.azul,
+                          borderColor: CORES.azul,
+                        },
+                      ]}
+                    >
+                      <Icon name="plus-circle" size={18} color="#fff" />
+                      <Text style={[s.actionText, { color: "#FFFFFF" }]}>
+                        Nova perna nesta solicitação
+                      </Text>
+                    </Toque>
+                  </>
+                )}
+
+                {detailTab === "horarios" && (
+                  <>
+                    <Text style={s.section}>DIÁRIO DE BORDO</Text>
+                    {action("Completar e assinar diário", "book-open", () =>
+                      router.push({
+                        pathname: "/diario-bordo",
+                        params: { vooId: detail.voo.id },
+                      }),
+                    )}
+
+                    <Text style={s.section}>HORÁRIOS · UTC</Text>
+                    {detail.jornadas.length ? (
+                      detail.jornadas.map((j) => (
+                        <View key={j.id} style={s.panel}>
+                          <Text style={s.rowTitle}>Jornada · {j.status}</Text>
+                          {(j.pernas || []).map((leg) => (
+                            <View key={leg.id} style={s.leg}>
+                              <Text style={s.rowTitle}>
+                                Perna {leg.numero} · {leg.origem} →{" "}
+                                {leg.destino}
+                              </Text>
+                              <Text style={s.secondary}>
+                                AC {hhmm(leg.horario_ac) || "—"} · DEP{" "}
+                                {hhmm(leg.horario_dep) || "—"} · POU{" "}
+                                {hhmm(leg.horario_pouso) || "—"} · COR{" "}
+                                {hhmm(leg.horario_corte) || "—"}
+                              </Text>
+                              <Text
+                                style={[
+                                  s.secondary,
+                                  {
+                                    color:
+                                      leg.diario_confirmado ||
+                                      leg.diario_assinado_pic
+                                        ? CORES.verde
+                                        : CORES.amarelo,
+                                  },
+                                ]}
+                              >
+                                {leg.diario_confirmado ||
+                                leg.diario_assinado_pic
+                                  ? "DIÁRIO ASSINADO"
+                                  : leg.lancamento_diario_id
+                                    ? "DIÁRIO EM RASCUNHO"
+                                    : "DIÁRIO AGUARDANDO SINCRONIZAÇÃO"}
+                              </Text>
+                              {!leg.diario_confirmado &&
+                              !leg.diario_assinado_pic &&
+                              !leg.diario_fechado ? (
+                                <Toque
+                                  onPress={() => {
+                                    setEditing({ journeyId: j.id, leg });
+                                    setTimes({
+                                      horario_ac: hhmm(leg.horario_ac),
+                                      horario_dep: hhmm(leg.horario_dep),
+                                      horario_pouso: hhmm(leg.horario_pouso),
+                                      horario_corte: hhmm(leg.horario_corte),
+                                    });
+                                  }}
+                                >
+                                  <Text style={s.link}>
+                                    Registrar / corrigir horários
+                                  </Text>
+                                </Toque>
+                              ) : null}
+                            </View>
+                          ))}
+                        </View>
+                      ))
+                    ) : (
+                      <View style={s.panel}>
+                        <Text style={s.secondary}>
+                          Nenhuma jornada registrada para este voo.
+                        </Text>
+                      </View>
+                    )}
+                  </>
+                )}
+              </Animated.View>
             </>
           )}
         </ScrollView>
@@ -1222,8 +1484,8 @@ export default function AgendaScreen() {
                     ).toLocaleDateString("pt-BR", { dateStyle: "full" })}
                     accessibilityState={{ selected: isSelected }}
                     onPress={() => {
-                      setDay(d);
                       setSelectedDate(d);
+                      setCalendarMonth(d.slice(0, 7));
                       setMonthPickerOpen(false);
                     }}
                     style={[s.monthCell, isSelected && s.selectedDay]}
@@ -1332,7 +1594,7 @@ const s = StyleSheet.create({
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontSize: 28,
+    fontSize: 24,
     fontFamily: "Inter_700Bold",
     marginTop: 2,
   },
@@ -1342,14 +1604,87 @@ const s = StyleSheet.create({
     gap: 10,
   },
   circleBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 16,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
     alignItems: "center",
     justifyContent: "center",
+  },
+  calendarStrip: {
+    marginBottom: 14,
+    gap: 10,
+  },
+  monthHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
+    gap: 7,
+    paddingVertical: 2,
+  },
+  monthTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    textTransform: "capitalize",
+  },
+  dayPills: {
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 20,
+    paddingVertical: 3,
+  },
+  dayPillTouch: { width: 42 },
+  dayPill: {
+    width: 42,
+    minHeight: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: CORES.pillBg,
+    borderWidth: 1,
+    borderColor: CORES.cardBorda,
+  },
+  dayPillSelected: {
+    backgroundColor: "#4F83F7",
+    borderColor: "#4F83F7",
+  },
+  dayNumber: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    lineHeight: 17,
+    fontFamily: "Inter_700Bold",
+  },
+  dayName: {
+    color: CORES.muted,
+    fontSize: 9,
+    lineHeight: 12,
+    fontFamily: "Inter_500Medium",
+    textTransform: "capitalize",
+  },
+  dayTextSelected: { color: "#FFFFFF" },
+  dayDot: {
+    position: "absolute",
+    bottom: 3,
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "transparent",
+  },
+  dayDotVisible: { backgroundColor: CORES.amarelo },
+  dayDotSelected: { backgroundColor: "#FFFFFF" },
+  allDaysPill: {
+    width: 50,
+    paddingHorizontal: 5,
+  },
+  allDaysText: {
+    color: CORES.textoSecundario,
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
   },
   search: {
     height: 48,
@@ -1364,12 +1699,12 @@ const s = StyleSheet.create({
   metrics: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 18,
+    marginBottom: 12,
   },
   metricCard: {
     flex: 1,
-    minHeight: 84,
-    borderRadius: 18,
+    minHeight: 66,
+    borderRadius: 16,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
@@ -1394,31 +1729,76 @@ const s = StyleSheet.create({
     marginTop: 4,
   },
   filterScroll: {
-    gap: 10,
-    paddingBottom: 18,
+    width: "100%",
+    height: 50,
+    marginBottom: 14,
   },
-  filterPill: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+  filterBar: { flexGrow: 1 },
+  filterTrack: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 5,
     borderRadius: 999,
     backgroundColor: CORES.pillBg,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
+    overflow: "hidden",
+  },
+  filterIndicator: {
+    position: "absolute",
+    left: 5,
+    top: 5,
+    bottom: 5,
+    borderRadius: 999,
+    backgroundColor: "#4F83F7",
+  },
+  filterSegment: {
+    flex: 1,
+    minWidth: 0,
+    height: 38,
     alignItems: "center",
     justifyContent: "center",
   },
-  filterPillActive: {
-    backgroundColor: CORES.amarelo,
-    borderColor: CORES.amarelo,
-  },
-  filterPillText: {
+  filterSegmentText: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_600SemiBold",
-    fontSize: 13,
+    fontSize: 11,
+    textAlign: "center",
   },
-  filterPillTextActive: {
+  filterSegmentTextActive: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+  },
+  detailTabTrack: {
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+    marginBottom: 8,
+    padding: 5,
+    borderRadius: 999,
+    backgroundColor: CORES.pillBg,
+    borderWidth: 1,
+    borderColor: CORES.cardBorda,
+    overflow: "hidden",
+  },
+  detailTabContent: { gap: 8 },
+  flightCardGroup: { marginBottom: 14 },
+  openFlightAction: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 8,
+    borderRadius: 14,
+    backgroundColor: CORES.amarelo,
+  },
+  openFlightText: {
     color: CORES.amareloTexto,
     fontFamily: "Inter_700Bold",
+    fontSize: 13,
   },
   activeDateBanner: {
     flexDirection: "row",

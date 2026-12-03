@@ -7,7 +7,6 @@ import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   RefreshControl,
   ScrollView,
   Text,
@@ -31,6 +30,7 @@ import {
 } from "@/src/features/manutencao/modelo";
 import { NewReportModal } from "@/src/features/manutencao/NewReportModal";
 import { ReportCard } from "@/src/features/manutencao/ReportCard";
+import { FotoAeronave } from "@/src/components/FotoAeronave";
 
 export default function ManutencaoScreen() {
   const router = useRouter();
@@ -381,15 +381,15 @@ export default function ManutencaoScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  {item.aircraft.image_url ? (
-                    <Image
-                      source={{ uri: item.aircraft.image_url }}
-                      style={{ width: "100%", height: "100%" }}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <Icon name="folder" size={36} color={colors.primary} />
-                  )}
+                  <Icon name="folder" size={36} color={colors.primary} />
+                  <FotoAeronave
+                    uri={item.aircraft.image_url}
+                    style={{
+                      position: "absolute",
+                      width: "100%",
+                      height: "100%",
+                    }}
+                  />
                   <View
                     style={{
                       position: "absolute",
@@ -449,15 +449,11 @@ export default function ManutencaoScreen() {
                       { backgroundColor: colors.primary + "14" },
                     ]}
                   >
-                    {item.aircraft.image_url ? (
-                      <Image
-                        source={{ uri: item.aircraft.image_url }}
-                        style={styles.aircraftImage}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <Icon name="send" size={17} color={colors.primary} />
-                    )}
+                    <Icon name="send" size={17} color={colors.primary} />
+                    <FotoAeronave
+                      uri={item.aircraft.image_url}
+                      style={styles.aircraftImage}
+                    />
                   </View>
                   <View style={styles.aircraftInfo}>
                     <Text

@@ -26,6 +26,7 @@ export type AeronaveDiario = Leitura & {
   matricula_registro: string;
   modelo?: string;
   fabricante?: string;
+  base?: string | null;
   image_url?: string | null;
   mes_referencia?: number;
 };

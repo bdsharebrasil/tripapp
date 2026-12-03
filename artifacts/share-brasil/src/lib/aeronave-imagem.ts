@@ -1,27 +1,31 @@
 import { API_URL } from "./api";
 
 type CampoImagem = string | null | undefined;
+const R2_IMAGE_KEY =
+  /^(?:avatar-aeronaves|aeronaves\/images)\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/;
+const IMAGE_ENDPOINT = "/api/sharebrasil/aeronave-imagem";
 
-export type FonteImagemAeronave = {
-  url_imagem?: CampoImagem;
-  image_url?: CampoImagem;
-  foto_url?: CampoImagem;
-  imagem_url?: CampoImagem;
-  aeronave_url_imagem?: CampoImagem;
-  foto_aeronave?: CampoImagem;
-  aeronave_foto_url?: CampoImagem;
-  imagem_aeronave?: CampoImagem;
-  aeronave?: {
-    url_imagem?: CampoImagem;
-    image_url?: CampoImagem;
-    foto_url?: CampoImagem;
-    imagem_url?: CampoImagem;
-  } | null;
-} | null | undefined;
+export type FonteImagemAeronave =
+  | {
+      url_imagem?: CampoImagem;
+      image_url?: CampoImagem;
+      foto_url?: CampoImagem;
+      imagem_url?: CampoImagem;
+      aeronave_url_imagem?: CampoImagem;
+      foto_aeronave?: CampoImagem;
+      aeronave_foto_url?: CampoImagem;
+      imagem_aeronave?: CampoImagem;
+      aeronave?: {
+        url_imagem?: CampoImagem;
+        image_url?: CampoImagem;
+        foto_url?: CampoImagem;
+        imagem_url?: CampoImagem;
+      } | null;
+    }
+  | null
+  | undefined;
 
-export function obterImagemAeronave(
-  voo?: FonteImagemAeronave,
-): string | null {
+export function obterImagemAeronave(voo?: FonteImagemAeronave): string | null {
   const candidatas = [
     voo?.url_imagem,
     voo?.aeronave_url_imagem,
@@ -38,10 +42,12 @@ export function obterImagemAeronave(
   ];
 
   return (
-    candidatas.find(
-      (valor): valor is string =>
-        typeof valor === "string" && valor.trim().length > 0,
-    )?.trim() ?? null
+    candidatas
+      .find(
+        (valor): valor is string =>
+          typeof valor === "string" && valor.trim().length > 0,
+      )
+      ?.trim() ?? null
   );
 }
 
@@ -56,6 +62,13 @@ export function normalizarUrlImagemAeronave(
   }
 
   try {
+    if (
+      valor.startsWith("avatar-aeronaves/") ||
+      valor.startsWith("aeronaves/images/")
+    ) {
+      if (!R2_IMAGE_KEY.test(valor)) return null;
+      return `${API_URL}${IMAGE_ENDPOINT}?key=${encodeURIComponent(valor)}`;
+    }
     return new URL(valor, `${API_URL}/`).toString();
   } catch {
     return null;
@@ -68,7 +81,10 @@ export function imagemAeronaveExigeAutenticacao(
   if (!imagemNormalizada) return false;
 
   try {
-    return new URL(imagemNormalizada).origin === new URL(API_URL).origin;
+    const url = new URL(imagemNormalizada);
+    return (
+      url.origin === new URL(API_URL).origin && url.pathname !== IMAGE_ENDPOINT
+    );
   } catch {
     return false;
   }

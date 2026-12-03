@@ -45,8 +45,11 @@ Todas as chamadas abaixo usam `apiFetch` no domínio `EXPO_PUBLIC_API_URL`. D1 e
 | Sugestão de rota | GET | `/api/v1/flightplan?adep=...&ades=...` |
 | Notificações | GET | `/api/sharebrasil/notificacoes?origem=geral` |
 | Marcar aviso lido | PATCH | `/api/sharebrasil/notificacoes/:id/lida?origem=geral` |
+| Imagem pública da aeronave | GET | `/api/sharebrasil/aeronave-imagem?key=...` |
 
 O endpoint de saúde do servidor de exemplo não era usado pelo aplicativo e foi eliminado junto com esse servidor. Os antigos pacotes de cliente gerado também não eram importados por nenhuma tela. Não há servidor local de dados nem banco paralelo.
+
+As telas obtêm os dados das aeronaves pelas respostas de voos e do diário de bordo. A rota de imagem acima serve somente o objeto R2 identificado pela chave; não há uma rota `/api/interno/aeronaves` neste Worker.
 
 ## Diário, manutenção e horas
 

@@ -80,7 +80,10 @@ function RootLayoutNav({
           name="criar-agendamento"
           options={{ presentation: "modal", headerShown: false }}
         />
-        <Stack.Screen name="preparacao-voo" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="preparacao-voo"
+          options={{ headerShown: false, animation: "slide_from_right" }}
+        />
         <Stack.Screen
           name="relatorio-viagem"
           options={{ presentation: "modal", headerShown: false }}

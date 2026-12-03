@@ -34,7 +34,6 @@ import {
 } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
-import { useAeronave } from "@/hooks/useAeronave";
 
 type Lancamento = {
   perna_id: string;
@@ -466,14 +465,11 @@ function DiarioDoVoo({ vooId }: { vooId?: string }) {
                       }}
                     >
                       <Image
-                        source={
-                          v.image_url
-                            ? { uri: String(v.image_url) }
-                            : require("../assets/images/ceu-asa.jpg")
-                        }
+                        source={require("../assets/images/ceu-asa.jpg")}
                         style={s.aircraftImage}
                         resizeMode="cover"
                       />
+                      <FotoAeronave uri={v.image_url} style={s.aircraftImage} />
                       <View style={s.aircraftShade} />
                       <View style={s.aircraftContent}>
                         <View style={s.aircraftTopRow}>
@@ -892,10 +888,9 @@ function DiarioMensal({
       void refetch();
     }, [refetch]),
   );
-  const cadastro = useAeronave({ id: aeronaveId, matricula }).aeronave;
   const dados = consulta.data;
   const aeronave = dados?.aeronave;
-  const imagem = aeronave?.image_url || cadastro?.url_imagem || null;
+  const imagem = aeronave?.image_url || null;
   const diario = dados?.diario_mes;
   const anterior = dados?.meses_disponiveis.find(
     (d) => d.ano < ano || (d.ano === ano && d.mes < mes),
@@ -947,7 +942,7 @@ function DiarioMensal({
                   />
                   <Dado rotulo="MODELO" valor={aeronave?.modelo} />
                   <Dado rotulo="FABRICANTE" valor={aeronave?.fabricante} />
-                  <Dado rotulo="BASE" valor={cadastro?.base} />
+                  <Dado rotulo="BASE" valor={aeronave?.base} />
                 </View>
               </View>
             </View>

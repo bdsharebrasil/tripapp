@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeInRight } from "react-native-reanimated";
 import { CampoTexto, Escolha } from "@/src/components/CamposOperacao";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
 import { SeletorNumeroVoo, type VooExistente } from "@/src/components/SeletorNumeroVoo";
@@ -189,6 +190,28 @@ export default function NovoLancamento() {
         ];
       });
   }, [lancamentos]);
+  const selecionarNumeroVoo = (numero: string) => {
+    setNumeroVoo(numero);
+    const opcao = opcoesVoo.find(
+      (item) =>
+        item.numero.trim().toLocaleUpperCase("pt-BR") ===
+        numero.trim().toLocaleUpperCase("pt-BR"),
+    );
+    const lancamento = lancamentos.find((item) => item.id === opcao?.id);
+    if (!lancamento) return;
+
+    setData(lancamento.data_registro.slice(0, 10));
+    setOrigem(lancamento.aerodromo_partida_icao || "");
+    setDestino(lancamento.aerodromo_chegada_icao || "");
+    if (lancamento.natureza_voo) setNatureza(lancamento.natureza_voo);
+    setHorarios({
+      tempo_ac: lancamento.tempo_ac || "",
+      tempo_dep: lancamento.tempo_dep || "",
+      tempo_pou: lancamento.tempo_pou || "",
+      tempo_cor: lancamento.tempo_cor || "",
+    });
+    setSic(lancamento.sic_canac || "");
+  };
   const ultimaChegada = useMemo(() => {
     const ordenados = [...lancamentos].sort(
       (a, b) => a.numero_sequencial - b.numero_sequencial,
@@ -505,6 +528,11 @@ export default function NovoLancamento() {
           </View>
         </View>
 
+        <Animated.View
+          key={`passo-${passo}`}
+          entering={FadeInRight.duration(220)}
+          style={{ gap: 14 }}
+        >
         {passo === 0 && (
           <>
             <View style={s.bloco}>
@@ -524,7 +552,7 @@ export default function NovoLancamento() {
                     opcoes={opcoesVoo}
                     mes={monthLabel}
                     carregando={consulta.isLoading}
-                    alterar={setNumeroVoo}
+                    alterar={selecionarNumeroVoo}
                   />
                 </View>
               </View>
@@ -708,6 +736,7 @@ export default function NovoLancamento() {
             {erro}
           </Text>
         )}
+        </Animated.View>
       </ScrollView>
 
       <View style={s.rodape}>
