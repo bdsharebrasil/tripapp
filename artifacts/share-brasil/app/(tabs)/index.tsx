@@ -9,19 +9,13 @@ import {
   Text,
   View,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { PerfilCompleto, hoje } from "@/src/lib/perfil";
 import { Avatar } from "@/src/components/Avatar";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
-import {
-  ErroConsulta,
-  Icon,
-  Toque,
-  tema,
-  type Icone,
-} from "@/src/components/ui";
+import { ErroConsulta, Icon, Toque, tema } from "@/src/components/ui";
 import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
 
 type Voo = {
@@ -80,7 +74,7 @@ const LOGO = require("@/assets/images/share-icon.png");
 const ATALHOS: {
   rotulo: string;
   apoio: string;
-  icone: Icone;
+  icone: "document-text" | "wallet" | "construct";
   path: Href;
   cor: string;
   corSuave: string;
@@ -88,7 +82,7 @@ const ATALHOS: {
   {
     rotulo: "Relatórios",
     apoio: "Despesas",
-    icone: "file-text",
+    icone: "document-text",
     path: "/(tabs)/despesa-viagem",
     cor: "#A78BFA",
     corSuave: "rgba(167, 139, 250, 0.16)",
@@ -96,7 +90,7 @@ const ATALHOS: {
   {
     rotulo: "Financeiro",
     apoio: "Extratos",
-    icone: "receipt",
+    icone: "wallet",
     path: "/(tabs)/financeiro",
     cor: "#34D399",
     corSuave: "rgba(52, 211, 153, 0.16)",
@@ -104,7 +98,7 @@ const ATALHOS: {
   {
     rotulo: "Manutenção",
     apoio: "Ocorrências",
-    icone: "tool",
+    icone: "construct",
     path: "/manutencao",
     cor: "#FB7185",
     corSuave: "rgba(251, 113, 133, 0.16)",
@@ -551,15 +545,13 @@ export default function HomeScreen() {
                 style={s.atalhoItem}
               >
                 <View style={s.atalhoTile}>
-                  <BlurView intensity={25} style={StyleSheet.absoluteFill} tint="dark" />
-                  {/* Reflexo superior de vidro */}
-                  <View pointerEvents="none" style={s.atalhoVidroReflexo} />
-                  {/* Brilho suave da cor do ícone no fundo */}
                   <View
                     pointerEvents="none"
                     style={[s.atalhoGlow, { backgroundColor: a.corSuave }]}
                   />
-                  <Icon name={a.icone} size={30} color={a.cor} />
+                  <View style={[s.atalhoIconeWrap, { backgroundColor: a.cor }]}>
+                    <Ionicons name={a.icone} size={28} color="#FFFFFF" />
+                  </View>
                 </View>
 
                 <Text style={s.atalhoRotulo} numberOfLines={1}>
@@ -1089,28 +1081,29 @@ const s = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.08)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.14)",
-    borderTopColor: "rgba(255, 255, 255, 0.45)",
-    borderLeftColor: "rgba(255, 255, 255, 0.26)",
+    borderTopColor: "rgba(255, 255, 255, 0.42)",
+    borderLeftColor: "rgba(255, 255, 255, 0.24)",
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.35,
     shadowRadius: 12,
     elevation: 6,
   },
-  atalhoVidroReflexo: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: "46%",
-    backgroundColor: "rgba(255, 255, 255, 0.07)",
-  },
   atalhoGlow: {
     position: "absolute",
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    opacity: 0.85,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    zIndex: 1,
+  },
+  atalhoIconeWrap: {
+    position: "relative",
+    zIndex: 2,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   atalhoRotulo: {
     marginTop: 8,
