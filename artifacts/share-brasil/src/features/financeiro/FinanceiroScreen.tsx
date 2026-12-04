@@ -3,7 +3,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Platform,
   Pressable,
   RefreshControl,
@@ -16,6 +15,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { FolderCard } from "@/src/components/FolderCard";
 import { apiFetch } from "@/src/lib/api";
 import {
   PagamentoFolha,
@@ -28,9 +28,6 @@ import {
   moedaCentavos,
   nomeCompetencia,
 } from "./modelo";
-
-const IMAGEM_PASTA =
-  "https://cdn.builder.io/api/v1/image/assets%2F7407cdb37fc84119b652c4be47f7c308%2Fc949afad82834485b44cff8e9d1b7e5c?format=webp&width=800&height=1200";
 
 const FILTERS = ["Todos", "Pagos", "Previsto"] as const;
 type Filtro = (typeof FILTERS)[number];
@@ -103,6 +100,7 @@ export default function FinanceiroScreen() {
   const [itens, setItens] = useState<Recebimento[]>([]);
   const [activeFilter, setActiveFilter] = useState<Filtro>("Todos");
   const [anoSelecionado, setAnoSelecionado] = useState(() => new Date().getFullYear());
+  const [anoAberto, setAnoAberto] = useState(false);
   const [mesAberto, setMesAberto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -232,21 +230,37 @@ export default function FinanceiroScreen() {
           contentContainerStyle={{ paddingTop: 12, gap: 8 }}
         />
         {mostrandoPastas && (
-          <FlatList
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            data={anos}
-            keyExtractor={(ano) => String(ano)}
-            renderItem={({ item: ano }) => (
-              <Pressable
-                style={[styles.filterChip, ano === anoSelecionado ? { backgroundColor: colors.primary } : { backgroundColor: colors.muted }]}
-                onPress={() => setAnoSelecionado(ano)}
-              >
-                <Text style={[styles.filterText, { color: ano === anoSelecionado ? "#FFFFFF" : colors.mutedForeground }]}>{ano}</Text>
-              </Pressable>
+          <View style={styles.seletorAno}>
+            <Pressable
+              style={[styles.seletorAnoBotao, { backgroundColor: colors.muted }]}
+              onPress={() => setAnoAberto((aberto) => !aberto)}
+              accessibilityRole="button"
+              accessibilityLabel={`Ano ${anoSelecionado}`}
+              accessibilityState={{ expanded: anoAberto }}
+            >
+              <Feather name="calendar" size={15} color={colors.primary} />
+              <Text style={[styles.seletorAnoTexto, { color: colors.foreground }]}>{anoSelecionado}</Text>
+              <Feather name={anoAberto ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
+            </Pressable>
+            {anoAberto && (
+              <View style={[styles.opcoesAno, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                {anos.map((ano) => (
+                  <Pressable
+                    key={ano}
+                    style={[styles.opcaoAno, ano === anoSelecionado && { backgroundColor: colors.primary }]}
+                    onPress={() => {
+                      setAnoSelecionado(ano);
+                      setAnoAberto(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ano === anoSelecionado }}
+                  >
+                    <Text style={[styles.opcaoAnoTexto, { color: ano === anoSelecionado ? "#FFFFFF" : colors.foreground }]}>{ano}</Text>
+                  </Pressable>
+                ))}
+              </View>
             )}
-            contentContainerStyle={{ paddingTop: 8, gap: 8 }}
-          />
+          </View>
         )}
       </View>
 
@@ -259,19 +273,14 @@ export default function FinanceiroScreen() {
           showsVerticalScrollIndicator={false}
         >
           {pastas.map(([competencia, lancamentos]) => (
-            <Pressable
+            <FolderCard
               key={competencia}
+              name={mesDaCompetencia(competencia)}
+              description={competencia.slice(0, 4)}
+              count={lancamentos.length}
               style={styles.pasta}
               onPress={() => setMesAberto(competencia)}
-              accessibilityRole="button"
-              accessibilityLabel={`${nomeCompetencia(competencia)}, ${lancamentos.length} lançamentos`}
-            >
-              <Image source={{ uri: IMAGEM_PASTA }} style={styles.pastaImagem} resizeMode="contain" />
-              <Text style={[styles.pastaMes, { color: colors.foreground }]}>{mesDaCompetencia(competencia)}</Text>
-              <Text style={[styles.pastaDetalhe, { color: colors.mutedForeground }]}>
-                {lancamentos.length} {lancamentos.length === 1 ? "lançamento" : "lançamentos"}
-              </Text>
-            </Pressable>
+            />
           ))}
           {!pastas.length && (
             <View style={styles.empty}>
@@ -344,10 +353,28 @@ const styles = StyleSheet.create({
   filterChip: { borderRadius: 100, paddingHorizontal: 14, paddingVertical: 7 },
   filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   grade: { flexDirection: "row", flexWrap: "wrap", padding: 16, gap: 16 },
-  pasta: { width: "47%", alignItems: "center" },
-  pastaImagem: { width: "100%", height: 110 },
-  pastaMes: { fontSize: 15, fontFamily: "Inter_600SemiBold", marginTop: 4 },
-  pastaDetalhe: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  pasta: { width: "47%" },
+  seletorAno: { paddingTop: 8, paddingBottom: 4, alignItems: "flex-start" },
+  seletorAnoBotao: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 100,
+  },
+  seletorAnoTexto: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  opcoesAno: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 8,
+    padding: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  opcaoAno: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 100 },
+  opcaoAnoTexto: { fontSize: 14, fontFamily: "Inter_500Medium" },
   voltar: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingTop: 14 },
   voltarTexto: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   mesCabecalho: { fontSize: 14, fontFamily: "Inter_600SemiBold", paddingVertical: 8 },
