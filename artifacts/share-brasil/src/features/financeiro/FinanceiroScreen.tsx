@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Platform,
   Pressable,
   RefreshControl,
@@ -28,6 +29,8 @@ import {
   moedaCentavos,
   nomeCompetencia,
 } from "./modelo";
+
+const LOGO = require("@/assets/images/share-icon.png");
 
 const FILTERS = ["Todos", "Pagos", "Previsto"] as const;
 type Filtro = (typeof FILTERS)[number];
@@ -196,6 +199,14 @@ export default function FinanceiroScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Image
+        source={LOGO}
+        resizeMode="contain"
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.marcaDagua}
+      />
       <View style={[styles.header, { paddingTop: topPadding + 16, backgroundColor: colors.card, borderBottomColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>Financeiro</Text>
         <View style={styles.summaryCards}>
@@ -329,17 +340,25 @@ export default function FinanceiroScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, overflow: "hidden" },
+  marcaDagua: {
+    position: "absolute",
+    top: -30,
+    right: -70,
+    width: 300,
+    height: 260,
+    opacity: 0.06,
+  },
   header: {
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
   },
   title: { fontSize: 24, fontFamily: "Inter_700Bold", marginBottom: 14 },
-  summaryCards: { flexDirection: "row", gap: 10, marginBottom: 10 },
+  summaryCards: { flexDirection: "row", gap: 10, marginBottom: 18 },
   summaryCard: { flex: 1, borderRadius: 12, padding: 12 },
   summaryLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  summaryValue: { fontSize: 18, fontFamily: "Inter_700Bold", marginTop: 4 },
+  summaryValue: { fontSize: 15, fontFamily: "Inter_700Bold", marginTop: 4 },
   relAlert: {
     flexDirection: "row",
     alignItems: "center",
@@ -354,7 +373,7 @@ const styles = StyleSheet.create({
   filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   grade: { flexDirection: "row", flexWrap: "wrap", padding: 16, gap: 16 },
   pasta: { width: "47%" },
-  seletorAno: { paddingTop: 8, paddingBottom: 4, alignItems: "flex-start" },
+  seletorAno: { paddingTop: 8, paddingBottom: 4, alignItems: "flex-end", justifyContent: "center" },
   seletorAnoBotao: {
     flexDirection: "row",
     alignItems: "center",
