@@ -160,6 +160,9 @@ export const nomeCompetencia = (competencia: string) => {
   return nome ? `${nome} de ${ano}` : "Sem data";
 };
 
+export const mesDaCompetencia = (competencia: string) =>
+  MESES[Number(competencia.split("-")[1]) - 1] || "Sem data";
+
 export const mimeDoCaminho = (path: string): string => {
   const valor = decodeURIComponent(
     path.split("?key=").pop() || path,
