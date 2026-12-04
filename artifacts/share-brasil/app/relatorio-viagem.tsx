@@ -1562,7 +1562,7 @@ export default function RelatorioViagemScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             padding: 16,
-            paddingBottom: insets.bottom + 32,
+            paddingBottom: insets.bottom + 120,
           }}
         >
           {!selected ? (

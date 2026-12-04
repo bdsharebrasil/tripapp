@@ -3,9 +3,12 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
+  SectionList,
   StyleSheet,
   Text,
   View,
@@ -13,6 +16,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { FolderCard } from "@/src/components/FolderCard";
 import { apiFetch } from "@/src/lib/api";
 import {
   PagamentoFolha,
@@ -21,8 +25,20 @@ import {
   agruparPorCompetencia,
   deFolha,
   deReembolso,
+  mesDaCompetencia,
   moedaCentavos,
+  nomeCompetencia,
 } from "./modelo";
+
+const LOGO = require("@/assets/images/share-icon.png");
+
+const FILTERS = ["Todos", "Pagos", "Previsto"] as const;
+type Filtro = (typeof FILTERS)[number];
+
+const competenciaAtual = () => {
+  const hoje = new Date();
+  return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+};
 
 function formatDate(dateStr: string) {
   const d = new Date(dateStr + "T00:00:00");
@@ -81,13 +97,14 @@ const fStyles = StyleSheet.create({
   badgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
 });
 
-const FILTERS = ["Todos", "Recebido", "Previsto", "Reembolsos"] as const;
-
 export default function FinanceiroScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [itens, setItens] = useState<Recebimento[]>([]);
-  const [activeFilter, setActiveFilter] = useState<string>("Todos");
+  const [activeFilter, setActiveFilter] = useState<Filtro>("Todos");
+  const [anoSelecionado, setAnoSelecionado] = useState(() => new Date().getFullYear());
+  const [anoAberto, setAnoAberto] = useState(false);
+  const [mesAberto, setMesAberto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [erro, setErro] = useState("");
@@ -126,12 +143,46 @@ export default function FinanceiroScreen() {
 
   useFocusEffect(useCallback(() => { void carregar(); }, [carregar]));
 
-  const filtrados = useMemo(() => {
-    if (activeFilter === "Recebido") return itens.filter((x) => x.situacao === "recebido");
-    if (activeFilter === "Previsto") return itens.filter((x) => x.situacao === "previsto");
-    if (activeFilter === "Reembolsos") return itens.filter((x) => x.origem === "reembolso");
-    return itens;
-  }, [itens, activeFilter]);
+  const escolherFiltro = useCallback((filtro: Filtro) => {
+    setActiveFilter(filtro);
+    setMesAberto(null);
+  }, []);
+
+  const anos = useMemo(() => {
+    const conjunto = new Set<number>([new Date().getFullYear()]);
+    for (const x of itens) {
+      if (x.competencia) conjunto.add(Number(x.competencia.slice(0, 4)));
+    }
+    return [...conjunto].sort((a, b) => b - a);
+  }, [itens]);
+
+  const pastas = useMemo(
+    () =>
+      agruparPorCompetencia(
+        itens.filter((x) => x.situacao === "recebido" && x.competencia.startsWith(String(anoSelecionado))),
+      ),
+    [itens, anoSelecionado],
+  );
+
+  const secoes = useMemo(() => {
+    if (activeFilter === "Pagos" && mesAberto) {
+      return [
+        {
+          title: nomeCompetencia(mesAberto),
+          data: itens.filter((x) => x.situacao === "recebido" && x.competencia === mesAberto),
+        },
+      ];
+    }
+    const filtrados = itens.filter((x) => {
+      if (activeFilter === "Pagos") return x.situacao === "recebido";
+      if (activeFilter === "Previsto") return x.situacao === "previsto";
+      return x.competencia === competenciaAtual();
+    });
+    return agruparPorCompetencia(filtrados).map(([competencia, data]) => ({
+      title: nomeCompetencia(competencia),
+      data,
+    }));
+  }, [itens, activeFilter, mesAberto]);
 
   const summary = useMemo(() => {
     const recebido = itens.filter((x) => x.situacao === "recebido").reduce((sum, x) => sum + x.valorCentavos, 0);
@@ -139,22 +190,37 @@ export default function FinanceiroScreen() {
     return { recebido, previsto };
   }, [itens]);
 
+  const mostrandoPastas = activeFilter === "Pagos" && mesAberto === null;
+  const mostrandoMes = activeFilter === "Pagos" && mesAberto !== null;
+
+  const refreshControl = (
+    <RefreshControl refreshing={refreshing} onRefresh={() => void carregar(true)} tintColor={colors.primary} />
+  );
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}> 
-      <View style={[styles.header, { paddingTop: topPadding + 16, backgroundColor: colors.card, borderBottomColor: colors.border }]}> 
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Image
+        source={LOGO}
+        resizeMode="contain"
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.marcaDagua}
+      />
+      <View style={[styles.header, { paddingTop: topPadding + 16, backgroundColor: "rgba(20, 28, 47, 0.02)", borderBottomColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>Financeiro</Text>
         <View style={styles.summaryCards}>
-          <View style={[styles.summaryCard, { backgroundColor: "#EFF6FF" }]}> 
-            <Text style={[styles.summaryLabel, { color: "#3B82F6" }]}>Recebido</Text>
+          <View style={[styles.summaryCard, { backgroundColor: "#EFF6FF" }]}>
+            <Text style={[styles.summaryLabel, { color: "#3B82F6" }]}>Pagos</Text>
             <Text style={[styles.summaryValue, { color: "#1D4ED8" }]}>{moedaCentavos(summary.recebido)}</Text>
           </View>
-          <View style={[styles.summaryCard, { backgroundColor: "#FEF9C3" }]}> 
+          <View style={[styles.summaryCard, { backgroundColor: "#FEF9C3" }]}>
             <Text style={[styles.summaryLabel, { color: "#CA8A04" }]}>A Receber</Text>
             <Text style={[styles.summaryValue, { color: "#B45309" }]}>{moedaCentavos(summary.previsto)}</Text>
           </View>
         </View>
         {!!erro && (
-          <View style={[styles.relAlert, { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }]}> 
+          <View style={[styles.relAlert, { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }]}>
             <Feather name="info" size={14} color="#D97706" />
             <Text style={[styles.relAlertText, { color: "#92400E" }]}>{erro}</Text>
           </View>
@@ -167,50 +233,132 @@ export default function FinanceiroScreen() {
           renderItem={({ item }) => (
             <Pressable
               style={[styles.filterChip, activeFilter === item ? { backgroundColor: colors.primary } : { backgroundColor: colors.muted }]}
-              onPress={() => setActiveFilter(item)}
+              onPress={() => escolherFiltro(item)}
             >
               <Text style={[styles.filterText, { color: activeFilter === item ? "#FFFFFF" : colors.mutedForeground }]}>{item}</Text>
             </Pressable>
           )}
           contentContainerStyle={{ paddingTop: 12, gap: 8 }}
         />
+        {mostrandoPastas && (
+          <View style={styles.seletorAno}>
+            <Pressable
+              style={[styles.seletorAnoBotao, { backgroundColor: colors.muted }]}
+              onPress={() => setAnoAberto((aberto) => !aberto)}
+              accessibilityRole="button"
+              accessibilityLabel={`Ano ${anoSelecionado}`}
+              accessibilityState={{ expanded: anoAberto }}
+            >
+              <Feather name="calendar" size={15} color={colors.primary} />
+              <Text style={[styles.seletorAnoTexto, { color: colors.foreground }]}>{anoSelecionado}</Text>
+              <Feather name={anoAberto ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
+            </Pressable>
+            {anoAberto && (
+              <View style={[styles.opcoesAno, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                {anos.map((ano) => (
+                  <Pressable
+                    key={ano}
+                    style={[styles.opcaoAno, ano === anoSelecionado && { backgroundColor: colors.primary }]}
+                    onPress={() => {
+                      setAnoSelecionado(ano);
+                      setAnoAberto(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ano === anoSelecionado }}
+                  >
+                    <Text style={[styles.opcaoAnoTexto, { color: ano === anoSelecionado ? "#FFFFFF" : colors.foreground }]}>{ano}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
-      ) : (
-        <FlatList
-          data={agruparPorCompetencia(filtrados).flatMap(([, grupo]) => grupo)}
-          keyExtractor={(item) => item.id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void carregar(true)} tintColor={colors.primary} />}
-          renderItem={({ item }) => <FinancialCard item={item} colors={colors} />}
-          contentContainerStyle={[styles.list, { paddingBottom: Platform.OS === "web" ? 84 + 34 : 80 }]}
-          scrollEnabled={!!filtrados.length}
+      ) : mostrandoPastas ? (
+        <ScrollView
+          refreshControl={refreshControl}
+          contentContainerStyle={[styles.grade, { paddingBottom: Platform.OS === "web" ? 84 + 34 : 80 }]}
           showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
+        >
+          {pastas.map(([competencia, lancamentos]) => (
+            <FolderCard
+              key={competencia}
+              name={mesDaCompetencia(competencia)}
+              description={competencia.slice(0, 4)}
+              count={lancamentos.length}
+              style={styles.pasta}
+              onPress={() => setMesAberto(competencia)}
+            />
+          ))}
+          {!pastas.length && (
             <View style={styles.empty}>
-              <Feather name="dollar-sign" size={40} color={colors.mutedForeground} />
-              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Nenhum lançamento</Text>
+              <Feather name="folder" size={40} color={colors.mutedForeground} />
+              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Nenhum recebimento em {anoSelecionado}</Text>
             </View>
-          }
-        />
+          )}
+        </ScrollView>
+      ) : (
+        <>
+          {mostrandoMes && (
+            <Pressable
+              style={styles.voltar}
+              onPress={() => setMesAberto(null)}
+              accessibilityRole="button"
+            >
+              <Feather name="chevron-left" size={18} color={colors.primary} />
+              <Text style={[styles.voltarTexto, { color: colors.primary }]}>Voltar às pastas</Text>
+            </Pressable>
+          )}
+          <SectionList
+            style={{ flex: 1 }}
+            sections={secoes}
+            keyExtractor={(item) => item.id}
+            refreshControl={refreshControl}
+            renderItem={({ item }) => <FinancialCard item={item} colors={colors} />}
+            renderSectionHeader={({ section }) => (
+              <Text style={[styles.mesCabecalho, { color: colors.foreground, backgroundColor: colors.background }]}>
+                {section.title}
+              </Text>
+            )}
+            stickySectionHeadersEnabled={false}
+            contentContainerStyle={[styles.list, { paddingBottom: Platform.OS === "web" ? 84 + 34 : 80 }]}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <Feather name="dollar-sign" size={40} color={colors.mutedForeground} />
+                <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Nenhum lançamento</Text>
+              </View>
+            }
+          />
+        </>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, overflow: "hidden" },
+  marcaDagua: {
+    position: "absolute",
+    top: -30,
+    right: -70,
+    width: 300,
+    height: 260,
+    opacity: 0.06,
+  },
   header: {
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
   },
   title: { fontSize: 24, fontFamily: "Inter_700Bold", marginBottom: 14 },
-  summaryCards: { flexDirection: "row", gap: 10, marginBottom: 10 },
+  summaryCards: { flexDirection: "row", gap: 10, marginBottom: 18 },
   summaryCard: { flex: 1, borderRadius: 12, padding: 12 },
   summaryLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  summaryValue: { fontSize: 18, fontFamily: "Inter_700Bold", marginTop: 4 },
+  summaryValue: { fontSize: 15, fontFamily: "Inter_700Bold", marginTop: 4 },
   relAlert: {
     flexDirection: "row",
     alignItems: "center",
@@ -223,6 +371,32 @@ const styles = StyleSheet.create({
   relAlertText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1 },
   filterChip: { borderRadius: 100, paddingHorizontal: 14, paddingVertical: 7 },
   filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  grade: { flexDirection: "row", flexWrap: "wrap", padding: 16, gap: 16 },
+  pasta: { width: "47%" },
+  seletorAno: { paddingTop: 8, paddingBottom: 4, alignItems: "flex-end", justifyContent: "center" },
+  seletorAnoBotao: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 100,
+  },
+  seletorAnoTexto: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  opcoesAno: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 8,
+    padding: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  opcaoAno: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 100 },
+  opcaoAnoTexto: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  voltar: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingTop: 14 },
+  voltarTexto: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  mesCabecalho: { fontSize: 14, fontFamily: "Inter_600SemiBold", paddingVertical: 8 },
   list: { padding: 16 },
   empty: { alignItems: "center", paddingTop: 60, gap: 8 },
   emptyTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },

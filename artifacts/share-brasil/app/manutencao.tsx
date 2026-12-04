@@ -144,9 +144,6 @@ export default function ManutencaoScreen() {
     }
   };
 
-  const activeCount = reports.filter(
-    (report) => report.status !== "resolved",
-  ).length;
   const goBack = () => {
     if (selectedAircraftId) {
       setSelectedAircraftId("");
@@ -160,7 +157,12 @@ export default function ManutencaoScreen() {
       edges={["top"]}
       style={[
         styles.container,
-        { backgroundColor: colors.background, paddingTop: 12 },
+        {
+          backgroundColor: colors.background,
+          paddingTop: 50,
+          marginTop: -2,
+          marginBottom: -2,
+        },
       ]}
     >
       <View style={styles.header}>
@@ -187,9 +189,6 @@ export default function ManutencaoScreen() {
           >
             {selectedAircraft?.registration || "Manutenção"}
           </Text>
-          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-            Histórico e reports técnicos
-          </Text>
         </View>
         <Toque
           onPress={() => setShowModal(true)}
@@ -211,34 +210,13 @@ export default function ManutencaoScreen() {
 
       <View
         style={[
-          styles.summary,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
-      >
-        <View style={styles.summaryBit}>
-          <Icon name="send" size={15} color={colors.primary} />
-          <Text style={[styles.summaryText, { color: colors.foreground }]}>
-            {reports.length} reports
-          </Text>
-        </View>
-        <View style={styles.summaryBit}>
-          <Icon name="tool" size={15} color={colors.secondary} />
-          <Text style={[styles.summaryText, { color: colors.foreground }]}>
-            {activeCount} em aberto
-          </Text>
-        </View>
-        <View style={styles.summaryBit}>
-          <Icon name="airplay" size={15} color={colors.mutedForeground} />
-          <Text style={[styles.summaryText, { color: colors.foreground }]}>
-            {aircraft.length} aeronaves
-          </Text>
-        </View>
-      </View>
-
-      <View
-        style={[
           styles.searchBox,
-          { backgroundColor: colors.card, borderColor: colors.border },
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            marginVertical: 17,
+            paddingVertical: 0,
+          },
         ]}
       >
         <Icon name="search" size={17} color={colors.mutedForeground} />

@@ -9,18 +9,13 @@ import {
   Text,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { PerfilCompleto, hoje } from "@/src/lib/perfil";
 import { Avatar } from "@/src/components/Avatar";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
-import {
-  ErroConsulta,
-  Icon,
-  Toque,
-  tema,
-  type Icone,
-} from "@/src/components/ui";
+import { ErroConsulta, Icon, Toque, tema } from "@/src/components/ui";
 import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
 
 type Voo = {
@@ -79,33 +74,33 @@ const LOGO = require("@/assets/images/share-icon.png");
 const ATALHOS: {
   rotulo: string;
   apoio: string;
-  icone: Icone;
+  icone: "document-text" | "wallet" | "construct";
   path: Href;
   cor: string;
   corSuave: string;
 }[] = [
   {
-    rotulo: "Relatórios",
+    rotulo: "Despesas de Viagem",
     apoio: "Despesas",
-    icone: "file-text",
+    icone: "document-text",
     path: "/(tabs)/despesa-viagem",
-    cor: "#A78BFA",
+    cor: "#3b17a7ff",
     corSuave: "rgba(167, 139, 250, 0.16)",
   },
   {
     rotulo: "Financeiro",
     apoio: "Extratos",
-    icone: "receipt",
+    icone: "wallet",
     path: "/(tabs)/financeiro",
-    cor: "#34D399",
+    cor: "#118b5eff",
     corSuave: "rgba(52, 211, 153, 0.16)",
   },
   {
     rotulo: "Manutenção",
     apoio: "Ocorrências",
-    icone: "tool",
+    icone: "construct",
     path: "/manutencao",
-    cor: "#FB7185",
+    cor: "#bd3d0bff",
     corSuave: "rgba(251, 113, 133, 0.16)",
   },
 ];
@@ -544,31 +539,22 @@ export default function HomeScreen() {
             {ATALHOS.map((a) => (
               <Toque
                 key={a.rotulo}
-                accessibilityLabel={a.rotulo}
+                accessibilityLabel={`${a.rotulo} - ${a.apoio}`}
                 accessibilityRole="button"
                 onPress={() => router.push(a.path)}
-                style={s.atalho}
+                style={s.atalhoItem}
               >
-                <View style={s.atalhoTopo}>
+                <View style={s.atalhoTile}>
                   <View
-                    style={[s.atalhoIcone, { backgroundColor: a.corSuave }]}
-                  >
-                    <Icon name={a.icone} size={20} color={a.cor} />
-                  </View>
-                  <Icon
-                    name="chevron-right"
-                    size={15}
-                    color="rgba(255,255,255,0.32)"
+                    pointerEvents="none"
+                    style={[s.atalhoGlow, { backgroundColor: a.corSuave }]}
                   />
+                  <View style={[s.atalhoIconeWrap, { backgroundColor: a.cor }]}>
+                    <Ionicons name={a.icone} size={28} color="#FFFFFF" />
+                  </View>
                 </View>
-                <View style={s.atalhoTextos}>
-                  <Text style={s.atalhoRotulo} numberOfLines={1}>
-                    {a.rotulo}
-                  </Text>
-                  <Text style={s.atalhoApoio} numberOfLines={1}>
-                    {a.apoio}
-                  </Text>
-                </View>
+
+                <Text style={s.atalhoRotulo}>{a.rotulo}</Text>
               </Toque>
             ))}
           </View>
@@ -1074,49 +1060,55 @@ const s = StyleSheet.create({
   },
   grade: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 10,
-    fontSize: 14,
-    textAlign: "center",
+    justifyContent: "space-around",
+    alignItems: "flex-start",
+    gap: 12,
   },
-  atalho: {
-    width: "31.5%",
-    minHeight: 114,
-    padding: 14,
-    justifyContent: "space-between",
-    alignItems: "stretch",
-    borderRadius: 18,
-    backgroundColor: tema.superficie,
-    borderWidth: 1,
-    borderColor: tema.borda,
-  },
-  atalhoTopo: {
-    flexDirection: "row",
+  atalhoItem: {
+    flex: 1,
     alignItems: "center",
-    justifyContent: "space-between",
   },
-  atalhoIcone: {
-    width: 40,
-    height: 40,
+  atalhoTile: {
+    width: 74,
+    height: 74,
+    borderRadius: 22,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderTopColor: "rgba(255, 255, 255, 0.42)",
+    borderLeftColor: "rgba(255, 255, 255, 0.24)",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  atalhoGlow: {
+    position: "absolute",
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    zIndex: 1,
+  },
+  atalhoIconeWrap: {
+    position: "relative",
+    zIndex: 2,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   atalhoRotulo: {
-    color: tema.texto,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  atalhoTextos: {
-    marginTop: 14,
-    gap: 2,
-  },
-  atalhoApoio: {
-    color: tema.suave,
-    fontFamily: "Inter_400Regular",
-    fontSize: 12,
+    marginTop: 8,
+    color: "rgba(248, 250, 252, 0.92)",
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+    textAlign: "center",
   },
   listaPendencias: {
     gap: 10,
