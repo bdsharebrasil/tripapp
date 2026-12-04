@@ -22,6 +22,7 @@ import {
   deFolha,
   deReembolso,
   moedaCentavos,
+  nomeCompetencia,
 } from "./modelo";
 
 function formatDate(dateStr: string) {
@@ -81,6 +82,66 @@ const fStyles = StyleSheet.create({
   badgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
 });
 
+function FolderGroup({
+  titulo,
+  lancamentos,
+  aberta,
+  onToggle,
+  colors,
+}: {
+  titulo: string;
+  lancamentos: Recebimento[];
+  aberta: boolean;
+  onToggle: () => void;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const total = lancamentos
+    .filter((x) => x.situacao !== "cancelado")
+    .reduce((soma, x) => soma + x.valorCentavos, 0);
+  return (
+    <View style={pStyles.pasta}>
+      <View style={[pStyles.aba, { backgroundColor: colors.primary }]} />
+      <View style={[pStyles.corpo, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Pressable
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: aberta }}
+          style={pStyles.cabecalho}
+        >
+          <View style={[pStyles.icone, { backgroundColor: colors.muted }]}>
+            <Feather name="folder" size={18} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[pStyles.titulo, { color: colors.foreground }]}>{titulo}</Text>
+            <Text style={[pStyles.subtitulo, { color: colors.mutedForeground }]}>
+              {lancamentos.length} {lancamentos.length === 1 ? "lançamento" : "lançamentos"} · {moedaCentavos(total)}
+            </Text>
+          </View>
+          <Feather name={aberta ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedForeground} />
+        </Pressable>
+        {aberta && (
+          <View style={pStyles.lista}>
+            {lancamentos.map((item) => (
+              <FinancialCard key={item.id} item={item} colors={colors} />
+            ))}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const pStyles = StyleSheet.create({
+  pasta: { marginBottom: 14 },
+  aba: { width: 110, height: 22, marginLeft: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
+  corpo: { borderRadius: 16, borderWidth: 1, padding: 12 },
+  cabecalho: { flexDirection: "row", alignItems: "center", gap: 12 },
+  icone: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  titulo: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  subtitulo: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  lista: { marginTop: 12 },
+});
+
 const FILTERS = ["Todos", "Recebido", "Previsto", "Reembolsos"] as const;
 
 export default function FinanceiroScreen() {
@@ -91,6 +152,7 @@ export default function FinanceiroScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [erro, setErro] = useState("");
+  const [pastasFechadas, setPastasFechadas] = useState<Set<string>>(() => new Set());
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
 
@@ -132,6 +194,15 @@ export default function FinanceiroScreen() {
     if (activeFilter === "Reembolsos") return itens.filter((x) => x.origem === "reembolso");
     return itens;
   }, [itens, activeFilter]);
+
+  const alternarPasta = useCallback((competencia: string) => {
+    setPastasFechadas((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(competencia)) proximo.delete(competencia);
+      else proximo.add(competencia);
+      return proximo;
+    });
+  }, []);
 
   const summary = useMemo(() => {
     const recebido = itens.filter((x) => x.situacao === "recebido").reduce((sum, x) => sum + x.valorCentavos, 0);
@@ -180,10 +251,18 @@ export default function FinanceiroScreen() {
         <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
-          data={agruparPorCompetencia(filtrados).flatMap(([, grupo]) => grupo)}
-          keyExtractor={(item) => item.id}
+          data={agruparPorCompetencia(filtrados)}
+          keyExtractor={([competencia]) => competencia || "sem-data"}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void carregar(true)} tintColor={colors.primary} />}
-          renderItem={({ item }) => <FinancialCard item={item} colors={colors} />}
+          renderItem={({ item: [competencia, lancamentos] }) => (
+            <FolderGroup
+              titulo={nomeCompetencia(competencia)}
+              lancamentos={lancamentos}
+              aberta={!pastasFechadas.has(competencia)}
+              onToggle={() => alternarPasta(competencia)}
+              colors={colors}
+            />
+          )}
           contentContainerStyle={[styles.list, { paddingBottom: Platform.OS === "web" ? 84 + 34 : 80 }]}
           scrollEnabled={!!filtrados.length}
           showsVerticalScrollIndicator={false}
