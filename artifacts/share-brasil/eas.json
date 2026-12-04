@@ -6,6 +6,7 @@
   "build": {
     "preview": {
       "node": "22.22.2",
+      "channel": "preview",
       "android": {
         "buildType": "apk"
       },
