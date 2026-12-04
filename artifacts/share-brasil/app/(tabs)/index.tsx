@@ -1,22 +1,31 @@
 import { useFocusEffect, useRouter, type Href } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { PerfilCompleto, hoje } from "@/src/lib/perfil";
 import { Avatar } from "@/src/components/Avatar";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
-import { ErroConsulta, Icon, Toque, tema } from "@/src/components/ui";
+import {
+  ErroConsulta,
+  Icon,
+  Toque,
+  tema,
+  type Icone,
+} from "@/src/components/ui";
 import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
+import { buscarClima } from "@/src/features/plano-voo/modelo";
 
 type Voo = {
   id: string;
@@ -70,24 +79,64 @@ const PERIODOS: { chave: Periodo; rotulo: string }[] = [
 
 const AZUL_CLARO = "#60A5FA";
 const LOGO = require("@/assets/images/share-icon.png");
+const ATALHOS_KEY = "tripshare.home.shortcuts.v1";
 
 const ATALHOS: {
+  id: string;
   rotulo: string;
   apoio: string;
-  icone: "document-text" | "wallet" | "construct";
+  icone: Icone;
   path: Href;
   cor: string;
   corSuave: string;
 }[] = [
   {
+    id: "diario",
+    rotulo: "Diário de bordo",
+    apoio: "Registros de voo",
+    icone: "book-open",
+    path: "/(tabs)/diario",
+    cor: "#3171D8",
+    corSuave: "rgba(96, 165, 250, 0.16)",
+  },
+  {
+    id: "plano",
+    rotulo: "Plano de voo",
+    apoio: "Planejar rota",
+    icone: "navigation",
+    path: "/(tabs)/plano-voo",
+    cor: "#167D78",
+    corSuave: "rgba(45, 212, 191, 0.16)",
+  },
+  {
+    id: "agenda",
+    rotulo: "Agenda de voos",
+    apoio: "Voos e escala",
+    icone: "calendar",
+    path: "/(tabs)/agenda",
+    cor: "#7952C8",
+    corSuave: "rgba(167, 139, 250, 0.16)",
+  },
+  {
+    id: "relatorios",
+    rotulo: "Relatórios",
+    apoio: "Viagens e voos",
+    icone: "bar-chart-2",
+    path: "/relatorio-viagem",
+    cor: "#3b17a7ff",
+    corSuave: "rgba(167, 139, 250, 0.16)",
+  },
+  {
+    id: "despesas",
     rotulo: "Despesas de Viagem",
     apoio: "Despesas",
-    icone: "document-text",
+    icone: "file-text",
     path: "/(tabs)/despesa-viagem",
     cor: "#3b17a7ff",
     corSuave: "rgba(167, 139, 250, 0.16)",
   },
   {
+    id: "financeiro",
     rotulo: "Financeiro",
     apoio: "Extratos",
     icone: "wallet",
@@ -96,13 +145,58 @@ const ATALHOS: {
     corSuave: "rgba(52, 211, 153, 0.16)",
   },
   {
+    id: "manutencao",
     rotulo: "Manutenção",
     apoio: "Ocorrências",
-    icone: "construct",
+    icone: "tool",
     path: "/manutencao",
     cor: "#bd3d0bff",
     corSuave: "rgba(251, 113, 133, 0.16)",
   },
+  {
+    id: "ferias",
+    rotulo: "Férias",
+    apoio: "Programação",
+    icone: "sun",
+    path: "/ferias",
+    cor: "#B7791F",
+    corSuave: "rgba(251, 191, 36, 0.16)",
+  },
+  {
+    id: "perfil",
+    rotulo: "Meu perfil",
+    apoio: "Dados pessoais",
+    icone: "user",
+    path: "/(tabs)/perfil",
+    cor: "#3F6B83",
+    corSuave: "rgba(125, 211, 252, 0.16)",
+  },
+];
+
+const ATALHOS_INICIAIS = ["plano", "agenda", "despesas", "relatorios"];
+const MENUS: { titulo: string; icone: Icone; path: Href }[] = [
+  { titulo: "Início", icone: "home", path: "/(tabs)" },
+  { titulo: "Voos e agenda", icone: "airplane", path: "/(tabs)/agenda" },
+  { titulo: "Plano de voo", icone: "navigation", path: "/(tabs)/plano-voo" },
+  { titulo: "Diário de bordo", icone: "book-open", path: "/(tabs)/diario" },
+  {
+    titulo: "Despesas de viagem",
+    icone: "file-text",
+    path: "/(tabs)/despesa-viagem",
+  },
+  { titulo: "Financeiro", icone: "wallet", path: "/(tabs)/financeiro" },
+  {
+    titulo: "Relatórios de viagem",
+    icone: "bar-chart-2",
+    path: "/relatorio-viagem",
+  },
+  { titulo: "Manutenção", icone: "tool", path: "/manutencao" },
+  { titulo: "Férias", icone: "sun", path: "/ferias" },
+  { titulo: "Horas de voo", icone: "clock", path: "/(tabs)/horas" },
+  { titulo: "Minhas horas", icone: "clock", path: "/minhas-horas" },
+  { titulo: "Documentos de voo", icone: "file", path: "/relatorio-voo" },
+  { titulo: "Notificações", icone: "bell", path: "/notificacoes" },
+  { titulo: "Meu perfil", icone: "user", path: "/(tabs)/perfil" },
 ];
 
 const DIAS = [
@@ -218,6 +312,138 @@ const tempoParaPartida = (v: Voo) => {
   return `${Math.floor(minutos / 60)}H${String(minutos % 60).padStart(2, "0")}MIN`;
 };
 
+type ClimaHome = {
+  loc?: string;
+  metar?: string;
+  taf?: string;
+  temperature_c?: number | null;
+  dew_point_c?: number | null;
+  qnh_hpa?: number | null;
+  wind?: {
+    direction_deg?: number | null;
+    speed_kt?: number;
+    gust_kt?: number | null;
+    variable?: boolean;
+  } | null;
+  weather_condition?: string;
+  observed_at?: string | null;
+};
+
+function CartaoMeteorologia({
+  dados,
+  carregando,
+}: {
+  dados: ClimaHome | null;
+  carregando: boolean;
+}) {
+  const temperatura = dados?.temperature_c;
+  const vento = dados?.wind;
+  const local = dados?.loc || "SBMT";
+  const descricao =
+    dados?.weather_condition === "rain"
+      ? "Chuva"
+      : dados?.weather_condition === "storm"
+        ? "Trovoadas"
+        : dados?.weather_condition === "cloudy"
+          ? "Nublado"
+          : "Condições atuais";
+  return (
+    <View style={s.climaCartao}>
+      <LinearGradient
+        colors={["#2677B8", "#245996", "#162C50"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={s.climaGradient}
+      >
+        <View style={s.climaTopo}>
+          <View style={s.climaLocal}>
+            <Icon name="map" size={15} color="#D9EDFF" />
+            <Text style={s.climaLocalTexto}>METEOROLOGIA · {local}</Text>
+          </View>
+          <View style={s.climaFonte}>
+            <Text style={s.climaFonteTexto}>METAR</Text>
+          </View>
+        </View>
+        <View style={s.climaPrincipal}>
+          <View style={{ flex: 1 }}>
+            {carregando ? (
+              <ActivityIndicator
+                color="#FFFFFF"
+                style={{ alignSelf: "flex-start", marginVertical: 12 }}
+              />
+            ) : (
+              <Text style={s.climaTemperatura}>
+                {temperatura == null ? "—" : `${Math.round(temperatura)}°`}
+              </Text>
+            )}
+            <Text style={s.climaDescricao}>{descricao}</Text>
+            <Text style={s.climaAtualizacao}>
+              {dados?.observed_at
+                ? `Observado às ${dados.observed_at
+                    .replace(/\D/g, "")
+                    .slice(-4)
+                    .replace(/(\d{2})(\d{2})/, "$1:$2")}Z`
+                : "Dados aeronáuticos atualizados"}
+            </Text>
+          </View>
+          <Icon
+            name={
+              dados?.weather_condition === "rain" ||
+              dados?.weather_condition === "storm"
+                ? "cloud"
+                : "sun"
+            }
+            size={66}
+            color="#F7D45A"
+          />
+        </View>
+        <View style={s.climaMetricas}>
+          <View style={s.climaMetrica}>
+            <Icon name="wind" size={17} color="#E4F2FF" />
+            <Text style={s.climaValor}>
+              {vento?.speed_kt == null
+                ? "—"
+                : `${vento.speed_kt}${vento.gust_kt ? `G${vento.gust_kt}` : ""} kt`}
+            </Text>
+            <Text style={s.climaLegenda}>VENTO</Text>
+          </View>
+          <View style={s.climaMetrica}>
+            <Icon name="eye" size={17} color="#E4F2FF" />
+            <Text style={s.climaValor}>
+              {dados?.dew_point_c == null
+                ? "—"
+                : `${Math.round(dados.dew_point_c)}°`}
+            </Text>
+            <Text style={s.climaLegenda}>P. ORVALHO</Text>
+          </View>
+          <View style={s.climaMetrica}>
+            <Icon name="activity" size={17} color="#E4F2FF" />
+            <Text style={s.climaValor}>
+              {dados?.qnh_hpa == null ? "—" : `${Math.round(dados.qnh_hpa)}`}
+            </Text>
+            <Text style={s.climaLegenda}>QNH hPa</Text>
+          </View>
+        </View>
+        {!!dados?.metar && (
+          <Text numberOfLines={2} style={s.metarRaw}>
+            METAR {dados.metar}
+          </Text>
+        )}
+        {!!dados?.taf && (
+          <Text numberOfLines={2} style={s.tafRaw}>
+            TAF {dados.taf}
+          </Text>
+        )}
+        {!dados?.metar && !carregando && (
+          <Text style={s.metarRaw}>
+            METAR indisponível no momento. Consulte novamente antes do voo.
+          </Text>
+        )}
+      </LinearGradient>
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const [perfil, setPerfil] = useState<PerfilCompleto | null>(null);
@@ -226,6 +452,35 @@ export default function HomeScreen() {
   const [periodo, setPeriodo] = useState<Periodo>("escala");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [clima, setClima] = useState<ClimaHome | null>(null);
+  const [carregandoClima, setCarregandoClima] = useState(false);
+  const [menuVisivel, setMenuVisivel] = useState(false);
+  const [configVisivel, setConfigVisivel] = useState(false);
+  const [atalhosVisiveis, setAtalhosVisiveis] =
+    useState<string[]>(ATALHOS_INICIAIS);
+
+  useEffect(() => {
+    let ativo = true;
+    void AsyncStorage.getItem(ATALHOS_KEY).then((valor) => {
+      if (!ativo || !valor) return;
+      try {
+        const salvos: unknown = JSON.parse(valor);
+        if (Array.isArray(salvos))
+          setAtalhosVisiveis(
+            salvos.filter(
+              (id): id is string =>
+                typeof id === "string" &&
+                ATALHOS.some((atalho) => atalho.id === id),
+            ),
+          );
+      } catch {
+        /* A configuração padrão permanece se os dados locais forem inválidos. */
+      }
+    });
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setError("");
@@ -294,6 +549,40 @@ export default function HomeScreen() {
       STATUS_APROVACAO_RELATORIO.has(normalizarStatus(relatorio.status)),
   );
   const totalPendencias = filtrados.length + relatoriosPendentes.length;
+  const dashboardLivre =
+    relevantes.length === 0 && relatoriosPendentes.length === 0;
+
+  useEffect(() => {
+    if (!dashboardLivre) return;
+    let ativo = true;
+    const atualizar = async () => {
+      setCarregandoClima(true);
+      try {
+        const resposta = await buscarClima("SBMT");
+        if (ativo) setClima(resposta as ClimaHome);
+      } catch {
+        if (ativo) setClima(null);
+      } finally {
+        if (ativo) setCarregandoClima(false);
+      }
+    };
+    void atualizar();
+    const timer = setInterval(() => void atualizar(), 5 * 60 * 1000);
+    return () => {
+      ativo = false;
+      clearInterval(timer);
+    };
+  }, [dashboardLivre]);
+
+  const alternarAtalho = (id: string) => {
+    setAtalhosVisiveis((atuais) => {
+      const novos = atuais.includes(id)
+        ? atuais.filter((item) => item !== id)
+        : [...atuais, id];
+      void AsyncStorage.setItem(ATALHOS_KEY, JSON.stringify(novos));
+      return novos;
+    });
+  };
 
   const proximo: Voo | undefined = relevantes[0];
   const proximoAtivo =
@@ -354,12 +643,12 @@ export default function HomeScreen() {
               </Toque>
 
               <Toque
-                accessibilityLabel="Abrir notificações"
+                accessibilityLabel="Abrir menu do aplicativo"
                 accessibilityRole="button"
-                onPress={() => router.push("/notificacoes")}
+                onPress={() => setMenuVisivel(true)}
                 style={s.iconBtn}
               >
-                <Icon name="bell" size={20} color={tema.texto} />
+                <Icon name="menu" size={23} color={tema.texto} />
               </Toque>
             </View>
 
@@ -371,35 +660,71 @@ export default function HomeScreen() {
             <Text style={s.nome} numberOfLines={1}>
               {nome}
             </Text>
-            <View style={s.heroTituloWrap}>
-            </View>
+            <View style={s.heroTituloWrap}></View>
           </View>
 
-          <View style={s.chips}>
-            {PERIODOS.map((op) => {
-              const ativo = periodo === op.chave;
-              return (
-                <Toque
-                  key={op.chave}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: ativo }}
-                  onPress={() => setPeriodo(op.chave)}
-                  style={[s.chip, ativo && s.chipAtivo]}
-                >
-                  {op.chave === "hoje" && (
-                    <Icon
-                      name="sun"
-                      size={16}
-                      color={ativo ? "#FFFFFF" : tema.suave}
-                    />
-                  )}
-                  <Text style={[s.chipTexto, ativo && s.chipTextoAtivo]}>
-                    {op.rotulo}
+          {!dashboardLivre && (
+            <View style={s.chips}>
+              {PERIODOS.map((op) => {
+                const ativo = periodo === op.chave;
+                return (
+                  <Toque
+                    key={op.chave}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ativo }}
+                    onPress={() => setPeriodo(op.chave)}
+                    style={[s.chip, ativo && s.chipAtivo]}
+                  >
+                    {op.chave === "hoje" && (
+                      <Icon
+                        name="sun"
+                        size={16}
+                        color={ativo ? "#FFFFFF" : tema.suave}
+                      />
+                    )}
+                    <Text style={[s.chipTexto, ativo && s.chipTextoAtivo]}>
+                      {op.rotulo}
+                    </Text>
+                  </Toque>
+                );
+              })}
+            </View>
+          )}
+
+          {dashboardLivre && (
+            <View style={s.dashboardLivre}>
+              <View style={s.diaEmOrdem}>
+                <View style={s.checkPill}>
+                  <Icon name="check-circle" size={16} color="#37D5A3" />
+                  <Text style={s.checkPillTexto}>
+                    Sem voos e sem pendências
                   </Text>
-                </Toque>
-              );
-            })}
-          </View>
+                </View>
+                <Text style={s.livreTitulo}>Tudo em dia.</Text>
+                <Text style={s.livreSubtitulo}>Céu livre por aqui.</Text>
+              </View>
+              <CartaoMeteorologia dados={clima} carregando={carregandoClima} />
+              <Toque
+                accessibilityRole="button"
+                accessibilityLabel="Planejar um voo"
+                onPress={() => router.push("/(tabs)/plano-voo")}
+                style={s.planejarVooCard}
+              >
+                <View style={s.planejarIcon}>
+                  <Icon name="navigation" size={24} color="#8BD9FF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.planejarTitulo}>Planejar um voo</Text>
+                  <Text style={s.planejarApoio}>
+                    Comece uma rota e confira o clima
+                  </Text>
+                </View>
+                <View style={s.planejarSeta}>
+                  <Icon name="arrow-right" size={20} color="#FFFFFF" />
+                </View>
+              </Toque>
+            </View>
+          )}
 
           {proximo && (
             <View style={s.hero}>
@@ -534,9 +859,18 @@ export default function HomeScreen() {
 
           <View style={s.secaoLinha}>
             <Text style={s.secaoTitulo}>Atalhos</Text>
+            <Toque
+              accessibilityRole="button"
+              accessibilityLabel="Configurar atalhos da tela inicial"
+              onPress={() => setConfigVisivel(true)}
+              style={s.configAtalhos}
+            >
+              <Icon name="edit-3" size={15} color={AZUL_CLARO} />
+              <Text style={s.configAtalhosTexto}>Personalizar</Text>
+            </Toque>
           </View>
           <View style={s.grade}>
-            {ATALHOS.map((a) => (
+            {ATALHOS.filter((a) => atalhosVisiveis.includes(a.id)).map((a) => (
               <Toque
                 key={a.rotulo}
                 accessibilityLabel={`${a.rotulo} - ${a.apoio}`}
@@ -550,7 +884,7 @@ export default function HomeScreen() {
                     style={[s.atalhoGlow, { backgroundColor: a.corSuave }]}
                   />
                   <View style={[s.atalhoIconeWrap, { backgroundColor: a.cor }]}>
-                    <Ionicons name={a.icone} size={28} color="#FFFFFF" />
+                    <Icon name={a.icone} size={24} color="#FFFFFF" />
                   </View>
                 </View>
 
@@ -559,7 +893,7 @@ export default function HomeScreen() {
             ))}
           </View>
 
-          <View style={s.secaoLinha}>
+          <View style={[s.secaoLinha, dashboardLivre && s.oculto]}>
             <View style={s.secaoTituloLinha}>
               <Text style={s.secaoTitulo}>Pendências</Text>
               {totalPendencias > 0 && (
@@ -578,7 +912,7 @@ export default function HomeScreen() {
             </Toque>
           </View>
 
-          <View style={s.listaPendencias}>
+          <View style={[s.listaPendencias, dashboardLivre && s.oculto]}>
             {totalPendencias ? (
               <>
                 {relatoriosPendentes.map((relatorio) => {
@@ -699,6 +1033,128 @@ export default function HomeScreen() {
           </View>
         </ScrollView>
       )}
+      <Modal
+        visible={menuVisivel}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuVisivel(false)}
+      >
+        <View style={s.modalFundo}>
+          <Toque
+            accessibilityLabel="Fechar menu"
+            onPress={() => setMenuVisivel(false)}
+            style={s.modalBackdrop}
+          />
+          <View style={s.menuPainel}>
+            <View style={s.modalTopo}>
+              <View>
+                <Text style={s.modalTitulo}>Menu</Text>
+                <Text style={s.modalSubtitulo}>Acesse as áreas do app</Text>
+              </View>
+              <Toque
+                accessibilityLabel="Fechar menu"
+                onPress={() => setMenuVisivel(false)}
+                style={s.fecharBtn}
+              >
+                <Icon name="x" size={20} color={tema.texto} />
+              </Toque>
+            </View>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={s.menuLista}
+            >
+              {MENUS.map((item) => (
+                <Toque
+                  key={item.titulo}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setMenuVisivel(false);
+                    router.push(item.path);
+                  }}
+                  style={s.menuItem}
+                >
+                  <View style={s.menuIcon}>
+                    <Icon name={item.icone} size={19} color={AZUL_CLARO} />
+                  </View>
+                  <Text style={s.menuItemTexto}>{item.titulo}</Text>
+                  <Icon name="chevron-right" size={17} color={tema.suave} />
+                </Toque>
+              ))}
+            </ScrollView>
+            <Toque
+              accessibilityRole="button"
+              onPress={() => {
+                setMenuVisivel(false);
+                setConfigVisivel(true);
+              }}
+              style={s.menuConfig}
+            >
+              <Icon name="edit-3" size={18} color="#FFFFFF" />
+              <Text style={s.menuConfigTexto}>Personalizar atalhos</Text>
+            </Toque>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={configVisivel}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setConfigVisivel(false)}
+      >
+        <View style={s.configModalFundo}>
+          <View style={s.configPainel}>
+            <View style={s.modalTopo}>
+              <View>
+                <Text style={s.modalTitulo}>Atalhos da home</Text>
+                <Text style={s.modalSubtitulo}>
+                  Escolha os itens que quer ver
+                </Text>
+              </View>
+              <Toque
+                accessibilityLabel="Fechar configurações"
+                onPress={() => setConfigVisivel(false)}
+                style={s.fecharBtn}
+              >
+                <Icon name="x" size={20} color={tema.texto} />
+              </Toque>
+            </View>
+            <ScrollView contentContainerStyle={s.configLista}>
+              {ATALHOS.map((item) => {
+                const ativo = atalhosVisiveis.includes(item.id);
+                return (
+                  <Toque
+                    key={item.id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: ativo }}
+                    onPress={() => alternarAtalho(item.id)}
+                    style={s.configItem}
+                  >
+                    <View
+                      style={[s.menuIcon, { backgroundColor: item.corSuave }]}
+                    >
+                      <Icon name={item.icone} size={19} color={AZUL_CLARO} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.menuItemTexto}>{item.rotulo}</Text>
+                      <Text style={s.itemApoio}>{item.apoio}</Text>
+                    </View>
+                    <View style={[s.checkbox, ativo && s.checkboxAtivo]}>
+                      {ativo && <Icon name="check" size={15} color="#FFFFFF" />}
+                    </View>
+                  </Toque>
+                );
+              })}
+            </ScrollView>
+            <Toque
+              accessibilityRole="button"
+              onPress={() => setConfigVisivel(false)}
+              style={s.concluirConfig}
+            >
+              <Text style={s.concluirConfigTexto}>Concluir</Text>
+            </Toque>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1060,12 +1516,14 @@ const s = StyleSheet.create({
   },
   grade: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    justifyContent: "flex-start",
+    flexWrap: "wrap",
     alignItems: "flex-start",
-    gap: 12,
+    columnGap: 10,
+    rowGap: 16,
   },
   atalhoItem: {
-    flex: 1,
+    width: "22%",
     alignItems: "center",
   },
   atalhoTile: {
@@ -1146,6 +1604,310 @@ const s = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     fontSize: 13,
   },
+  dashboardLivre: { gap: 15, marginTop: 8 },
+  diaEmOrdem: { gap: 5, marginBottom: 2 },
+  checkPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: "rgba(55, 213, 163, 0.10)",
+    borderWidth: 1,
+    borderColor: "rgba(55, 213, 163, 0.25)",
+  },
+  checkPillTexto: {
+    color: "#53DDB2",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+  },
+  livreTitulo: {
+    color: tema.texto,
+    fontFamily: "Inter_700Bold",
+    fontSize: 31,
+    letterSpacing: -0.7,
+    marginTop: 7,
+  },
+  livreSubtitulo: {
+    color: "#8B9BB8",
+    fontFamily: "Inter_400Regular",
+    fontSize: 25,
+    letterSpacing: -0.4,
+  },
+  climaCartao: {
+    borderRadius: 25,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(166, 216, 255, 0.28)",
+    shadowColor: "#000000",
+    shadowOpacity: 0.25,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 7,
+  },
+  climaGradient: { padding: 19, gap: 15 },
+  climaTopo: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  climaLocal: { flexDirection: "row", alignItems: "center", gap: 7 },
+  climaLocalTexto: {
+    color: "#DDEEFF",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 0.8,
+  },
+  climaFonte: {
+    borderRadius: 15,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: "rgba(42, 221, 164, 0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(42, 221, 164, 0.35)",
+  },
+  climaFonteTexto: {
+    color: "#6CE6BF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 0.6,
+  },
+  climaPrincipal: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 91,
+  },
+  climaTemperatura: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_400Regular",
+    fontSize: 65,
+    lineHeight: 76,
+    letterSpacing: -3,
+  },
+  climaDescricao: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    marginTop: 1,
+  },
+  climaAtualizacao: {
+    color: "rgba(231, 243, 255, 0.72)",
+    fontFamily: "Inter_400Regular",
+    fontSize: 11,
+    marginTop: 5,
+  },
+  climaMetricas: { flexDirection: "row", gap: 8 },
+  climaMetrica: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 72,
+    borderRadius: 15,
+    padding: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: "rgba(222, 239, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(222, 239, 255, 0.10)",
+  },
+  climaValor: { color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 13 },
+  climaLegenda: {
+    color: "rgba(231, 243, 255, 0.72)",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 8,
+    letterSpacing: 0.55,
+  },
+  metarRaw: {
+    color: "rgba(245, 250, 255, 0.85)",
+    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+    lineHeight: 15,
+  },
+  tafRaw: {
+    color: "rgba(245, 250, 255, 0.7)",
+    fontFamily: "Inter_400Regular",
+    fontSize: 9,
+    lineHeight: 13,
+  },
+  planejarVooCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    padding: 15,
+    borderRadius: 20,
+    backgroundColor: "#F7F9FC",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.8)",
+  },
+  planejarIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#101A2D",
+  },
+  planejarTitulo: {
+    color: "#172033",
+    fontFamily: "Inter_700Bold",
+    fontSize: 16,
+  },
+  planejarApoio: {
+    color: "#667085",
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    marginTop: 3,
+  },
+  planejarSeta: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#3289DF",
+  },
+  configAtalhos: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 5,
+    paddingLeft: 8,
+  },
+  configAtalhosTexto: {
+    color: AZUL_CLARO,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+  },
+  modalFundo: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(3, 8, 18, 0.66)",
+  },
+  modalBackdrop: StyleSheet.absoluteFill,
+  menuPainel: {
+    width: "88%",
+    maxWidth: 420,
+    height: "100%",
+    paddingTop: 55,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+    backgroundColor: "#0D1628",
+    borderLeftWidth: 1,
+    borderColor: tema.borda,
+  },
+  modalTopo: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  modalTitulo: { color: tema.texto, fontFamily: "Inter_700Bold", fontSize: 23 },
+  modalSubtitulo: {
+    color: tema.suave,
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    marginTop: 3,
+  },
+  fecharBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 20,
+    backgroundColor: tema.superficie,
+    borderWidth: 1,
+    borderColor: tema.borda,
+  },
+  menuLista: { paddingBottom: 18 },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 52,
+    paddingVertical: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: tema.borda,
+  },
+  menuIcon: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
+    backgroundColor: "rgba(96, 165, 250, 0.12)",
+  },
+  menuItemTexto: {
+    flex: 1,
+    color: tema.texto,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+  },
+  menuConfig: {
+    height: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 15,
+    backgroundColor: tema.azul,
+  },
+  menuConfigTexto: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+  },
+  configModalFundo: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(3, 8, 18, 0.72)",
+  },
+  configPainel: {
+    maxHeight: "88%",
+    paddingTop: 22,
+    paddingHorizontal: 20,
+    paddingBottom: 26,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    backgroundColor: "#0D1628",
+    borderWidth: 1,
+    borderColor: tema.borda,
+  },
+  configLista: { paddingBottom: 14 },
+  configItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 62,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: tema.borda,
+  },
+  checkbox: {
+    width: 23,
+    height: 23,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#58647D",
+  },
+  checkboxAtivo: { backgroundColor: tema.azul, borderColor: tema.azul },
+  concluirConfig: {
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    backgroundColor: tema.azul,
+  },
+  concluirConfigTexto: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 15,
+  },
+  oculto: { display: "none" },
   vazio: {
     padding: 20,
     borderRadius: 20,
