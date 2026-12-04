@@ -207,7 +207,7 @@ export default function FinanceiroScreen() {
         importantForAccessibility="no-hide-descendants"
         style={styles.marcaDagua}
       />
-      <View style={[styles.header, { paddingTop: topPadding + 16, backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+      <View style={[styles.header, { paddingTop: topPadding + 16, backgroundColor: "rgba(20, 28, 47, 0.02)", borderBottomColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>Financeiro</Text>
         <View style={styles.summaryCards}>
           <View style={[styles.summaryCard, { backgroundColor: "#EFF6FF" }]}>
