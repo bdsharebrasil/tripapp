@@ -554,9 +554,7 @@ export default function HomeScreen() {
                   </View>
                 </View>
 
-                <Text style={s.atalhoRotulo} numberOfLines={1}>
-                  {a.rotulo}
-                </Text>
+                <Text style={s.atalhoRotulo}>{a.rotulo}</Text>
               </Toque>
             ))}
           </View>
