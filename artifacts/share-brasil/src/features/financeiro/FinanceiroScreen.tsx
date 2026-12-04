@@ -32,7 +32,7 @@ import {
 const IMAGEM_PASTA =
   "https://cdn.builder.io/api/v1/image/assets%2F7407cdb37fc84119b652c4be47f7c308%2Fc949afad82834485b44cff8e9d1b7e5c?format=webp&width=800&height=1200";
 
-const FILTERS = ["Todos", "Recebido", "Previsto", "PAGOS"] as const;
+const FILTERS = ["Todos", "Pagos", "Previsto"] as const;
 type Filtro = (typeof FILTERS)[number];
 
 const competenciaAtual = () => {
@@ -164,7 +164,7 @@ export default function FinanceiroScreen() {
   );
 
   const secoes = useMemo(() => {
-    if (activeFilter === "Recebido" && mesAberto) {
+    if (activeFilter === "Pagos" && mesAberto) {
       return [
         {
           title: nomeCompetencia(mesAberto),
@@ -173,9 +173,8 @@ export default function FinanceiroScreen() {
       ];
     }
     const filtrados = itens.filter((x) => {
-      if (activeFilter === "Recebido") return x.situacao === "recebido";
+      if (activeFilter === "Pagos") return x.situacao === "recebido";
       if (activeFilter === "Previsto") return x.situacao === "previsto";
-      if (activeFilter === "PAGOS") return x.origem === "folha" && x.situacao === "recebido";
       return x.competencia === competenciaAtual();
     });
     return agruparPorCompetencia(filtrados).map(([competencia, data]) => ({
@@ -190,8 +189,8 @@ export default function FinanceiroScreen() {
     return { recebido, previsto };
   }, [itens]);
 
-  const mostrandoPastas = activeFilter === "Recebido" && mesAberto === null;
-  const mostrandoMes = activeFilter === "Recebido" && mesAberto !== null;
+  const mostrandoPastas = activeFilter === "Pagos" && mesAberto === null;
+  const mostrandoMes = activeFilter === "Pagos" && mesAberto !== null;
 
   const refreshControl = (
     <RefreshControl refreshing={refreshing} onRefresh={() => void carregar(true)} tintColor={colors.primary} />
