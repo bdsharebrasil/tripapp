@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { BlurView } from "expo-blur";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { PerfilCompleto, hoje } from "@/src/lib/perfil";
@@ -544,31 +545,26 @@ export default function HomeScreen() {
             {ATALHOS.map((a) => (
               <Toque
                 key={a.rotulo}
-                accessibilityLabel={a.rotulo}
+                accessibilityLabel={`${a.rotulo} - ${a.apoio}`}
                 accessibilityRole="button"
                 onPress={() => router.push(a.path)}
-                style={s.atalho}
+                style={s.atalhoItem}
               >
-                <View style={s.atalhoTopo}>
+                <View style={s.atalhoTile}>
+                  <BlurView intensity={25} style={StyleSheet.absoluteFill} tint="dark" />
+                  {/* Reflexo superior de vidro */}
+                  <View pointerEvents="none" style={s.atalhoVidroReflexo} />
+                  {/* Brilho suave da cor do ícone no fundo */}
                   <View
-                    style={[s.atalhoIcone, { backgroundColor: a.corSuave }]}
-                  >
-                    <Icon name={a.icone} size={20} color={a.cor} />
-                  </View>
-                  <Icon
-                    name="chevron-right"
-                    size={15}
-                    color="rgba(255,255,255,0.32)"
+                    pointerEvents="none"
+                    style={[s.atalhoGlow, { backgroundColor: a.corSuave }]}
                   />
+                  <Icon name={a.icone} size={30} color={a.cor} />
                 </View>
-                <View style={s.atalhoTextos}>
-                  <Text style={s.atalhoRotulo} numberOfLines={1}>
-                    {a.rotulo}
-                  </Text>
-                  <Text style={s.atalhoApoio} numberOfLines={1}>
-                    {a.apoio}
-                  </Text>
-                </View>
+
+                <Text style={s.atalhoRotulo} numberOfLines={1}>
+                  {a.rotulo}
+                </Text>
               </Toque>
             ))}
           </View>
@@ -1074,49 +1070,54 @@ const s = StyleSheet.create({
   },
   grade: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 10,
-    fontSize: 14,
-    textAlign: "center",
+    justifyContent: "space-around",
+    alignItems: "flex-start",
+    gap: 12,
   },
-  atalho: {
-    width: "31.5%",
-    minHeight: 114,
-    padding: 14,
-    justifyContent: "space-between",
-    alignItems: "stretch",
-    borderRadius: 18,
-    backgroundColor: tema.superficie,
-    borderWidth: 1,
-    borderColor: tema.borda,
-  },
-  atalhoTopo: {
-    flexDirection: "row",
+  atalhoItem: {
+    flex: 1,
     alignItems: "center",
-    justifyContent: "space-between",
   },
-  atalhoIcone: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  atalhoTile: {
+    width: 74,
+    height: 74,
+    borderRadius: 22,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderTopColor: "rgba(255, 255, 255, 0.45)",
+    borderLeftColor: "rgba(255, 255, 255, 0.26)",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  atalhoVidroReflexo: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: "46%",
+    backgroundColor: "rgba(255, 255, 255, 0.07)",
+  },
+  atalhoGlow: {
+    position: "absolute",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    opacity: 0.85,
   },
   atalhoRotulo: {
-    color: tema.texto,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  atalhoTextos: {
-    marginTop: 14,
-    gap: 2,
-  },
-  atalhoApoio: {
-    color: tema.suave,
-    fontFamily: "Inter_400Regular",
-    fontSize: 12,
+    marginTop: 8,
+    color: "rgba(248, 250, 252, 0.92)",
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+    textAlign: "center",
   },
   listaPendencias: {
     gap: 10,
