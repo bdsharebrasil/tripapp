@@ -203,7 +203,7 @@ export default function FinanceiroScreen() {
         <Text style={[styles.title, { color: colors.foreground }]}>Financeiro</Text>
         <View style={styles.summaryCards}>
           <View style={[styles.summaryCard, { backgroundColor: "#EFF6FF" }]}>
-            <Text style={[styles.summaryLabel, { color: "#3B82F6" }]}>Recebido</Text>
+            <Text style={[styles.summaryLabel, { color: "#3B82F6" }]}>Pagos</Text>
             <Text style={[styles.summaryValue, { color: "#1D4ED8" }]}>{moedaCentavos(summary.recebido)}</Text>
           </View>
           <View style={[styles.summaryCard, { backgroundColor: "#FEF9C3" }]}>
