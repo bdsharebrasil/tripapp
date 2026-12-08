@@ -118,22 +118,13 @@ const ATALHOS: {
     corSuave: "rgba(167, 139, 250, 0.16)",
   },
   {
-    id: "relatorios",
-    rotulo: "Relatórios",
-    apoio: "Viagens e voos",
-    icone: "bar-chart-2",
-    path: "/relatorio-viagem",
-    cor: "#3b17a7ff",
-    corSuave: "rgba(167, 139, 250, 0.16)",
-  },
-  {
     id: "despesas",
     rotulo: "Despesas de Viagem",
     apoio: "Despesas",
     icone: "file-text",
     path: "/(tabs)/despesa-viagem",
-    cor: "#3b17a7ff",
-    corSuave: "rgba(167, 139, 250, 0.16)",
+    cor: "#EA580C",
+    corSuave: "rgba(251, 146, 60, 0.16)",
   },
   {
     id: "financeiro",
@@ -173,7 +164,7 @@ const ATALHOS: {
   },
 ];
 
-const ATALHOS_INICIAIS = ["plano", "agenda", "despesas", "relatorios"];
+const ATALHOS_INICIAIS = ["plano", "agenda", "despesas"];
 const MENUS: { titulo: string; icone: Icone; path: Href }[] = [
   { titulo: "Início", icone: "home", path: "/(tabs)" },
   { titulo: "Voos e agenda", icone: "airplane", path: "/(tabs)/agenda" },
