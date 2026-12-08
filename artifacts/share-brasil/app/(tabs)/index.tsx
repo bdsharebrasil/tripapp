@@ -369,7 +369,7 @@ function CartaoMeteorologia({
             {carregando ? (
               <ActivityIndicator
                 color="#FFFFFF"
-                style={{ alignSelf: "flex-start", marginVertical: 12 }}
+                style={{ alignSelf: "flex-start", marginVertical: 6 }}
               />
             ) : (
               <Text style={s.climaTemperatura}>
@@ -393,7 +393,7 @@ function CartaoMeteorologia({
                 ? "cloud"
                 : "sun"
             }
-            size={66}
+            size={40}
             color="#F7D45A"
           />
         </View>
@@ -425,12 +425,12 @@ function CartaoMeteorologia({
           </View>
         </View>
         {!!dados?.metar && (
-          <Text numberOfLines={2} style={s.metarRaw}>
+          <Text numberOfLines={1} style={s.metarRaw}>
             METAR {dados.metar}
           </Text>
         )}
         {!!dados?.taf && (
-          <Text numberOfLines={2} style={s.tafRaw}>
+          <Text numberOfLines={1} style={s.tafRaw}>
             TAF {dados.taf}
           </Text>
         )}
@@ -693,16 +693,6 @@ export default function HomeScreen() {
 
           {dashboardLivre && (
             <View style={s.dashboardLivre}>
-              <View style={s.diaEmOrdem}>
-                <View style={s.checkPill}>
-                  <Icon name="check-circle" size={16} color="#37D5A3" />
-                  <Text style={s.checkPillTexto}>
-                    Sem voos e sem pendências
-                  </Text>
-                </View>
-                <Text style={s.livreTitulo}>Tudo em dia.</Text>
-                <Text style={s.livreSubtitulo}>Céu livre por aqui.</Text>
-              </View>
               <CartaoMeteorologia dados={clima} carregando={carregandoClima} />
               <Toque
                 accessibilityRole="button"
@@ -1604,40 +1594,9 @@ const s = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     fontSize: 13,
   },
-  dashboardLivre: { gap: 15, marginTop: 8 },
-  diaEmOrdem: { gap: 5, marginBottom: 2 },
-  checkPill: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    backgroundColor: "rgba(55, 213, 163, 0.10)",
-    borderWidth: 1,
-    borderColor: "rgba(55, 213, 163, 0.25)",
-  },
-  checkPillTexto: {
-    color: "#53DDB2",
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 13,
-  },
-  livreTitulo: {
-    color: tema.texto,
-    fontFamily: "Inter_700Bold",
-    fontSize: 31,
-    letterSpacing: -0.7,
-    marginTop: 7,
-  },
-  livreSubtitulo: {
-    color: "#8B9BB8",
-    fontFamily: "Inter_400Regular",
-    fontSize: 25,
-    letterSpacing: -0.4,
-  },
+  dashboardLivre: { gap: 12, marginTop: 8 },
   climaCartao: {
-    borderRadius: 25,
+    borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "rgba(166, 216, 255, 0.28)",
@@ -1647,7 +1606,7 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 7,
   },
-  climaGradient: { padding: 19, gap: 15 },
+  climaGradient: { padding: 12, gap: 8 },
   climaTopo: {
     flexDirection: "row",
     alignItems: "center",
@@ -1678,37 +1637,35 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 91,
   },
   climaTemperatura: {
     color: "#FFFFFF",
     fontFamily: "Inter_400Regular",
-    fontSize: 65,
-    lineHeight: 76,
-    letterSpacing: -3,
+    fontSize: 40,
+    lineHeight: 46,
+    letterSpacing: -2,
   },
   climaDescricao: {
     color: "#FFFFFF",
     fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
-    marginTop: 1,
+    fontSize: 13,
   },
   climaAtualizacao: {
     color: "rgba(231, 243, 255, 0.72)",
     fontFamily: "Inter_400Regular",
-    fontSize: 11,
-    marginTop: 5,
+    fontSize: 10,
+    marginTop: 2,
   },
-  climaMetricas: { flexDirection: "row", gap: 8 },
+  climaMetricas: { flexDirection: "row", gap: 6 },
   climaMetrica: {
     flex: 1,
     minWidth: 0,
-    minHeight: 72,
-    borderRadius: 15,
-    padding: 9,
+    borderRadius: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 2,
     backgroundColor: "rgba(222, 239, 255, 0.12)",
     borderWidth: 1,
     borderColor: "rgba(222, 239, 255, 0.10)",
