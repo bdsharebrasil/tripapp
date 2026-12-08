@@ -337,7 +337,7 @@ function CartaoMeteorologia({
         ? "Trovoadas"
         : dados?.weather_condition === "cloudy"
           ? "Nublado"
-          : "Condições atuais";
+          : null;
   return (
     <View style={s.climaCartao}>
       <LinearGradient
@@ -367,15 +367,15 @@ function CartaoMeteorologia({
                 {temperatura == null ? "—" : `${Math.round(temperatura)}°`}
               </Text>
             )}
-            <Text style={s.climaDescricao}>{descricao}</Text>
-            <Text style={s.climaAtualizacao}>
-              {dados?.observed_at
-                ? `Observado às ${dados.observed_at
-                    .replace(/\D/g, "")
-                    .slice(-4)
-                    .replace(/(\d{2})(\d{2})/, "$1:$2")}Z`
-                : "Dados aeronáuticos atualizados"}
-            </Text>
+            {!!descricao && <Text style={s.climaDescricao}>{descricao}</Text>}
+            {!!dados?.observed_at && (
+              <Text style={s.climaAtualizacao}>
+                {`Observado às ${dados.observed_at
+                  .replace(/\D/g, "")
+                  .slice(-4)
+                  .replace(/(\d{2})(\d{2})/, "$1:$2")}Z`}
+              </Text>
+            )}
           </View>
           <Icon
             name={
