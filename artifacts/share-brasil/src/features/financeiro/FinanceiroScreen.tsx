@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   Platform,
@@ -18,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { FolderCard } from "@/src/components/FolderCard";
 import { apiFetch } from "@/src/lib/api";
+import { abrirArquivoPrivado } from "@/src/lib/arquivo-privado";
 import {
   PagamentoFolha,
   RelatorioReembolso,
@@ -26,6 +28,7 @@ import {
   deFolha,
   deReembolso,
   mesDaCompetencia,
+  mimeDoCaminho,
   moedaCentavos,
   nomeCompetencia,
 } from "./modelo";
@@ -52,6 +55,14 @@ const TIPO_CONFIG = {
 
 function FinancialCard({ item, colors }: { item: Recebimento; colors: ReturnType<typeof useColors> }) {
   const cfg = TIPO_CONFIG[item.origem];
+  const abrirComprovante = async () => {
+    if (!item.comprovanteUrl) return;
+    try {
+      await abrirArquivoPrivado(item.comprovanteUrl, "Comprovante de pagamento", mimeDoCaminho(item.comprovanteUrl));
+    } catch (e) {
+      Alert.alert("Arquivo indisponível", e instanceof Error ? e.message : "Não foi possível abrir.");
+    }
+  };
   return (
     <View style={[fStyles.card, { backgroundColor: colors.card }]}>
       <View style={[fStyles.icon, { backgroundColor: cfg.bg }]}>
@@ -70,6 +81,16 @@ function FinancialCard({ item, colors }: { item: Recebimento; colors: ReturnType
             {item.situacao === "previsto" ? "Previsto" : item.situacao === "cancelado" ? "Cancelado" : "Recebido"}
           </Text>
         </View>
+        {!!item.comprovanteUrl && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ver comprovante de ${item.titulo}`}
+            onPress={() => void abrirComprovante()}
+            style={fStyles.verComprovante}
+          >
+            <Feather name="eye" size={16} color={colors.primary} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -95,6 +116,7 @@ const fStyles = StyleSheet.create({
   valor: { fontSize: 16, fontFamily: "Inter_700Bold" },
   badge: { borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 },
   badgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  verComprovante: { marginTop: 8, padding: 4 },
 });
 
 export default function FinanceiroScreen() {
@@ -184,12 +206,6 @@ export default function FinanceiroScreen() {
     }));
   }, [itens, activeFilter, mesAberto]);
 
-  const summary = useMemo(() => {
-    const recebido = itens.filter((x) => x.situacao === "recebido").reduce((sum, x) => sum + x.valorCentavos, 0);
-    const previsto = itens.filter((x) => x.situacao === "previsto").reduce((sum, x) => sum + x.valorCentavos, 0);
-    return { recebido, previsto };
-  }, [itens]);
-
   const mostrandoPastas = activeFilter === "Pagos" && mesAberto === null;
   const mostrandoMes = activeFilter === "Pagos" && mesAberto !== null;
 
@@ -209,16 +225,6 @@ export default function FinanceiroScreen() {
       />
       <View style={[styles.header, { paddingTop: topPadding + 16, backgroundColor: "rgba(20, 28, 47, 0.02)", borderBottomColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>Financeiro</Text>
-        <View style={styles.summaryCards}>
-          <View style={[styles.summaryCard, { backgroundColor: "#EFF6FF" }]}>
-            <Text style={[styles.summaryLabel, { color: "#3B82F6" }]}>Pagos</Text>
-            <Text style={[styles.summaryValue, { color: "#1D4ED8" }]}>{moedaCentavos(summary.recebido)}</Text>
-          </View>
-          <View style={[styles.summaryCard, { backgroundColor: "#FEF9C3" }]}>
-            <Text style={[styles.summaryLabel, { color: "#CA8A04" }]}>A Receber</Text>
-            <Text style={[styles.summaryValue, { color: "#B45309" }]}>{moedaCentavos(summary.previsto)}</Text>
-          </View>
-        </View>
         {!!erro && (
           <View style={[styles.relAlert, { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }]}>
             <Feather name="info" size={14} color="#D97706" />
@@ -355,10 +361,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   title: { fontSize: 24, fontFamily: "Inter_700Bold", marginBottom: 14 },
-  summaryCards: { flexDirection: "row", gap: 10, marginBottom: 18 },
-  summaryCard: { flex: 1, borderRadius: 12, padding: 12 },
-  summaryLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  summaryValue: { fontSize: 15, fontFamily: "Inter_700Bold", marginTop: 4 },
   relAlert: {
     flexDirection: "row",
     alignItems: "center",
