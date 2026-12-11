@@ -24,6 +24,7 @@ import { Icon, Toque, type Icone } from "@/src/components/ui";
 import { WeatherIcon } from "@/src/components/WeatherIcon";
 import { lerMetar, lerPrevisaoDiaria } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
+import type { PrevisaoDia } from "./previsaoDiaria";
 
 export function FundoMeteorologia() {
   return (
@@ -299,13 +300,17 @@ function Instrumento({
 export function PainelMeteorologia({
   dados,
   carregando,
+  previsaoDiaria,
 }: {
   dados: Clima | null;
   carregando: boolean;
+  previsaoDiaria: PrevisaoDia[] | null;
 }) {
   const [boletimAberto, setBoletimAberto] = useState<"METAR" | "TAF" | null>(null);
   const m = lerMetar(dados?.metar);
-  const previsao = lerPrevisaoDiaria(dados?.taf);
+  const previsao = previsaoDiaria?.length
+    ? previsaoDiaria
+    : lerPrevisaoDiaria(dados?.taf);
   const vento =
     m.vento ??
     (dados?.wind?.speed_kt != null

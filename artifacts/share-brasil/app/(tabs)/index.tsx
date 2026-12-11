@@ -39,6 +39,10 @@ import {
   ResumoMeteorologia,
   PainelMeteorologia,
 } from "@/src/features/home/PainelMeteorologia";
+import {
+  buscarPrevisaoDiaria,
+  type PrevisaoDia,
+} from "@/src/features/home/previsaoDiaria";
 
 type Voo = {
   id: string;
@@ -196,15 +200,8 @@ const MENUS: { titulo: string; icone: Icone; path: Href }[] = [
     path: "/(tabs)/despesa-viagem",
   },
   { titulo: "Financeiro", icone: "wallet", path: "/(tabs)/financeiro" },
-  {
-    titulo: "Relatórios de viagem",
-    icone: "bar-chart-2",
-    path: "/relatorio-viagem",
-  },
   { titulo: "Férias", icone: "sun", path: "/ferias" },
-  { titulo: "Horas de voo", icone: "clock", path: "/(tabs)/horas" },
   { titulo: "Minhas horas", icone: "clock", path: "/minhas-horas" },
-  { titulo: "Documentos de voo", icone: "file", path: "/relatorio-voo" },
   { titulo: "Notificações", icone: "bell", path: "/notificacoes" },
   { titulo: "Meu perfil", icone: "user", path: "/(tabs)/perfil" },
 ];
@@ -332,6 +329,9 @@ export default function HomeScreen() {
   const [error, setError] = useState("");
   const [clima, setClima] = useState<Clima | null>(null);
   const [carregandoClima, setCarregandoClima] = useState(false);
+  const [previsaoDiaria, setPrevisaoDiaria] = useState<PrevisaoDia[] | null>(
+    null,
+  );
   const [menuVisivel, setMenuVisivel] = useState(false);
   const [configVisivel, setConfigVisivel] = useState(false);
   const [localConfigVisivel, setLocalConfigVisivel] = useState(false);
@@ -520,6 +520,21 @@ export default function HomeScreen() {
     return () => {
       ativo = false;
       clearInterval(timer);
+    };
+  }, [localHome.codigo]);
+
+  useEffect(() => {
+    let ativo = true;
+    setPrevisaoDiaria(null);
+    buscarPrevisaoDiaria(localHome.codigo)
+      .then((resposta) => {
+        if (ativo) setPrevisaoDiaria(resposta);
+      })
+      .catch(() => {
+        if (ativo) setPrevisaoDiaria(null);
+      });
+    return () => {
+      ativo = false;
     };
   }, [localHome.codigo]);
 
@@ -716,7 +731,11 @@ export default function HomeScreen() {
 
           <>
             <ResumoMeteorologia dados={clima} carregando={carregandoClima} />
-            <PainelMeteorologia dados={clima} carregando={carregandoClima} />
+            <PainelMeteorologia
+              dados={clima}
+              carregando={carregandoClima}
+              previsaoDiaria={previsaoDiaria}
+            />
           </>
 
           {proximo && (
