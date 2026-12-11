@@ -106,20 +106,20 @@ type Detail = {
 };
 
 const CORES = {
-  fundo: "#051224",
-  card: "#0A203B",
-  cardDestaque: "#0E2D52",
-  cardBorda: "rgba(130, 190, 255, 0.14)",
-  cardDestaqueBorda: "rgba(64, 162, 255, 0.36)",
-  pillBg: "#07192E",
-  azul: "#168EFF",
+  fundo: "#051428",
+  card: "#0B2442",
+  cardDestaque: "#10325B",
+  cardBorda: "rgba(120, 185, 255, 0.16)",
+  cardDestaqueBorda: "rgba(77, 166, 255, 0.42)",
+  pillBg: "#081C34",
+  destaque: "#168EFF",
   ciano: "#4FD1FF",
-  cianoEscuro: "#041C33",
+  cianoEscuro: "#05203B",
   cianoSuave: "rgba(79, 209, 255, 0.14)",
   verde: "#34D399",
   verdeSuave: "rgba(52, 211, 153, 0.15)",
-  muted: "#798FA9",
-  textoSecundario: "#AEC2D9",
+  muted: "#7D93B0",
+  textoSecundario: "#B4C7DF",
 };
 
 const MESES_CURTOS = [
@@ -169,12 +169,6 @@ const formatDateEmphasis = (v?: string) => {
     : "A definir";
 };
 
-const formatMonthYearPt = (date: Date) => {
-  const mes = date.toLocaleDateString("pt-BR", { month: "long" });
-  const mesFormatado = mes.charAt(0).toUpperCase() + mes.slice(1).toLowerCase();
-  return `${mesFormatado} ${date.getFullYear()}`;
-};
-
 const aircraftImageOf = (voo: Flight) => obterImagemAeronave(voo);
 
 const dateKey = (d: Date) =>
@@ -195,7 +189,7 @@ function DiaAgenda({
   temVoo: boolean;
   onPress: () => void;
 }) {
-  const escala = useSharedValue(selecionado ? 1.03 : 1);
+  const escala = useSharedValue(selecionado ? 1.04 : 1);
   const estiloAnimado = useAnimatedStyle(() => ({
     transform: [{ scale: escala.value }],
   }));
@@ -206,20 +200,37 @@ function DiaAgenda({
     .toUpperCase();
 
   useEffect(() => {
-    escala.value = withSpring(selecionado ? 1.03 : 1, {
-      damping: 18,
-      stiffness: 240,
+    escala.value = withSpring(selecionado ? 1.04 : 1, {
+      damping: 16,
+      stiffness: 220,
     });
   }, [escala, selecionado]);
 
   return (
-    <Toque "full", accessibilityLabel="{dataLocal.toLocaleDateString(" accessibilityRole="button" accessibilityState="{{" dateStyle: haptico="selecao" onPress="{onPress}" pt-BR"," selecionado selected: style="{s.dayPillTouch}" { })} }}>
-      <Animated.View && estiloAnimado]} s.dayPillSelected, selecionado style="{[s.dayPill,">
-        <Text && s.dayTextSelected]} selecionado style="{[s.dayNumber,">
+    <Toque
+      accessibilityRole="button"
+      accessibilityLabel={dataLocal.toLocaleDateString("pt-BR", {
+        dateStyle: "full",
+      })}
+      accessibilityState={{ selected: selecionado }}
+      haptico="selecao"
+      onPress={onPress}
+      style={s.dayPillTouch}
+    >
+      <Animated.View
+        style={[s.dayPill, selecionado && s.dayPillSelected, estiloAnimado]}
+      >
+        <Text style={[s.dayNumber, selecionado && s.dayTextSelected]}>
           {Number(data.slice(-2))}
         </Text>
-        <Text && s.dayTextSelected]} selecionado style="{[s.dayName,">{dia}</Text>
-        <View && ]} s.dayDot, s.dayDotSelected, s.dayDotVisible, selecionado style="{[" temVoo/>
+        <Text style={[s.dayName, selecionado && s.dayTextSelected]}>{dia}</Text>
+        <View
+          style={[
+            s.dayDot,
+            temVoo && s.dayDotVisible,
+            selecionado && temVoo && s.dayDotSelected,
+          ]}
+        />
       </Animated.View>
     </Toque>
   );
@@ -290,7 +301,7 @@ function getStatusBadge(status?: string) {
   if (isClosedStatus(status)) {
     return {
       label: "Concluído",
-      bg: "rgba(121, 143, 169, 0.16)",
+      bg: "rgba(125, 147, 176, 0.16)",
       color: CORES.textoSecundario,
     };
   }
@@ -324,7 +335,7 @@ function getStatusBadge(status?: string) {
   }
   return {
     label: status || "Agendado",
-    bg: "rgba(121, 143, 169, 0.16)",
+    bg: "rgba(125, 147, 176, 0.16)",
     color: CORES.textoSecundario,
   };
 }
@@ -342,37 +353,42 @@ function CardVooItem({
   const horaZ = hhmm(voo.horario_previsto_agendamento);
 
   const content = (
-    <View && isNextFlight s.scheduledFlightNext]} style="{[s.scheduledFlightCard,">
-      <View style="{s.scheduledFlightIcon}">
-        <Icon color="{CORES.ciano}" name="airplane" size="{16}"/>
+    <View style={[s.scheduledFlightCard, isNextFlight && s.scheduledFlightNext]}>
+      <View style={s.scheduledFlightIcon}>
+        <Icon name="airplane" size={19} color={CORES.ciano} />
       </View>
-      <View style="{s.scheduledFlightDivider}"/>
-      <View style="{s.scheduledFlightInfo}">
-        <Text numberOfLines="{1}" style="{s.scheduledFlightRoute}">
+      <View style={s.scheduledFlightDivider} />
+      <View style={s.scheduledFlightInfo}>
+        <Text numberOfLines={1} style={s.scheduledFlightRoute}>
           {horaZ ? `${horaZ} — ` : ""}
           {voo.origem || "----"} → {voo.destino || "----"}
         </Text>
-        <View style="{s.scheduledFlightMeta}">
-          <Text numberOfLines="{1}" style="{s.scheduledFlightRegistration}">
+        <View style={s.scheduledFlightMeta}>
+          <Text numberOfLines={1} style={s.scheduledFlightRegistration}>
             {voo.matricula_registro || voo.modelo || voo.numero_voo || "Aeronave"}
           </Text>
-          <View style="{s.scheduledFlightDot}"/>
-          <View backgroundColor: badge.bg style="{[s.statusBadge," { }]}>
-            <Text badge.color color: style="{[s.statusBadgeText," { }]}>
+          <View style={s.scheduledFlightDot} />
+          <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[s.statusBadgeText, { color: badge.color }]}>
               {isNextFlight ? "Próximo" : badge.label}
             </Text>
           </View>
         </View>
       </View>
-      <View style="{s.scheduledFlightArrow}">
-        <Icon color="{CORES.textoSecundario}" name="chevron-right" size="{15}"/>
+      <View style={s.scheduledFlightArrow}>
+        <Icon name="chevron-right" size={17} color={CORES.textoSecundario} />
       </View>
     </View>
   );
 
   if (!onPress) return content;
   return (
-    <Toque ""}`} ${voo.numero_voo accessibilityLabel="{`Detalhes" accessibilityRole="button" do onPress="{onPress}" style="{s.flightRowTouch}" voo voo.origem ||>
+    <Toque
+      accessibilityRole="button"
+      accessibilityLabel={`Detalhes do voo ${voo.numero_voo || voo.origem || ""}`}
+      onPress={onPress}
+      style={s.flightRowTouch}
+    >
       {content}
     </Toque>
   );
@@ -390,59 +406,63 @@ function CardVooDetalhe({
   const photo = imagemAeronave?.trim() || obterImagemAeronave(voo);
 
   return (
-    <View style="{s.detailFlightCard}">
-      <View style="{s.detailCover}">
-        <FotoAeronave ""}`} ${voo.matricula_registro accessibilityLabel="{`Foto" aeronave da style="{s.detailCoverImage}" uri="{photo}" ||/>
-        <View style="{s.detailCoverShade}">
-          <View style="{s.detailCoverTop}">
-            <Text numberOfLines="{1}" style="{s.detailCoverFlight}">
+    <View style={s.detailFlightCard}>
+      <View style={s.detailCover}>
+        <FotoAeronave
+          uri={photo}
+          style={s.detailCoverImage}
+          accessibilityLabel={`Foto da aeronave ${voo.matricula_registro || ""}`}
+        />
+        <View style={s.detailCoverShade}>
+          <View style={s.detailCoverTop}>
+            <Text numberOfLines={1} style={s.detailCoverFlight}>
               Voo {voo.numero_voo || "—"}
             </Text>
-            <Text numberOfLines="{1}" style="{s.detailCoverRegistration}">
+            <Text numberOfLines={1} style={s.detailCoverRegistration}>
               {voo.matricula_registro || "—"}
             </Text>
           </View>
-          <View backgroundColor: badge.bg style="{[s.statusBadge," { }]}>
-            <Text badge.color color: style="{[s.statusBadgeText," { }]}>
+          <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[s.statusBadgeText, { color: badge.color }]}>
               {badge.label}
             </Text>
           </View>
         </View>
       </View>
 
-      <View style="{s.detailRouteRow}">
-        <View style="{s.detailAirport}">
-          <Text style="{s.detailAirportCode}">{voo.origem || "—"}</Text>
-          <Text numberOfLines="{1}" style="{s.detailAirportCity}">
+      <View style={s.detailRouteRow}>
+        <View style={s.detailAirport}>
+          <Text style={s.detailAirportCode}>{voo.origem || "—"}</Text>
+          <Text numberOfLines={1} style={s.detailAirportCity}>
             {voo.origem_cidade || "Origem"}
           </Text>
         </View>
 
-        <View style="{s.detailRouteCenter}">
-          <View style="{s.routeLineWrap}">
-            <View style="{s.routeDot}"/>
-            <View style="{s.dashedLine}"/>
-            <View style="{s.detailPlane}">
-              <Icon color="{CORES.ciano}" name="airplane" size="{14}"/>
+        <View style={s.detailRouteCenter}>
+          <View style={s.routeLineWrap}>
+            <View style={s.routeDot} />
+            <View style={s.dashedLine} />
+            <View style={s.detailPlane}>
+              <Icon name="airplane" size={16} color={CORES.ciano} />
             </View>
-            <View style="{s.dashedLine}"/>
-            <View style="{s.routeDot}"/>
+            <View style={s.dashedLine} />
+            <View style={s.routeDot} />
           </View>
         </View>
 
-        <View "flex-end" alignItems: style="{[s.detailAirport," { }]}>
-          <Text style="{s.detailAirportCode}">{voo.destino || "—"}</Text>
-          <Text numberOfLines="{1}" style="{s.detailAirportCity}">
+        <View style={[s.detailAirport, { alignItems: "flex-end" }]}>
+          <Text style={s.detailAirportCode}>{voo.destino || "—"}</Text>
+          <Text numberOfLines={1} style={s.detailAirportCity}>
             {voo.destino_cidade || "Destino"}
           </Text>
         </View>
       </View>
 
-      <View style="{s.detailFlightMeta}">
-        <Text style="{s.detailFlightTime}">
+      <View style={s.detailFlightMeta}>
+        <Text style={s.detailFlightTime}>
           {hora ? `${hora} UTC` : "Horário não informado"}
         </Text>
-        <Text style="{s.detailFlightDate}">
+        <Text style={s.detailFlightDate}>
           {formatDateEmphasis(voo.data_agendada)}
         </Text>
       </View>
@@ -477,7 +497,7 @@ export default function AgendaScreen() {
   const [calendarMonth, setCalendarMonth] = useState(today().slice(0, 7));
   const [flights, setFlights] = useState<Flight[]>([]);
   const [horasMesPerfil, setHorasMesPerfil] = useState<number | null>(null);
-  const [selected, setSelected] = useState<Detail null |>(null);
+  const [selected, setSelected] = useState<Detail | null>(null);
   const listedSelectedFlight = selected
     ? flights.find((flight) => flight.id === selected.voo.id)
     : undefined;
@@ -654,10 +674,10 @@ export default function AgendaScreen() {
   };
 
   const action = (label: string, icon: Icone, onPress: () => void) => (
-    <Toque accessibilityRole="button" onPress="{onPress}" style="{s.action}">
-      <Icon color="{CORES.ciano}" name="{icon}" size="{17}"/>
-      <Text style="{s.actionText}">{label}</Text>
-      <Icon color="{CORES.muted}" name="chevron-right" size="{15}"/>
+    <Toque accessibilityRole="button" onPress={onPress} style={s.action}>
+      <Icon name={icon} size={19} color={CORES.ciano} />
+      <Text style={s.actionText}>{label}</Text>
+      <Icon name="chevron-right" size={16} color={CORES.muted} />
     </Toque>
   );
 
@@ -789,7 +809,7 @@ export default function AgendaScreen() {
   );
 
   const filterIndex = FILTERS.findIndex(([id]) => id === filter);
-  const filterSegmentWidth = Math.max(0, (filterWidth - 8) / FILTERS.length);
+  const filterSegmentWidth = Math.max(0, (filterWidth - 10) / FILTERS.length);
 
   const detailTabOptions = [
     ["checklist", "Checklist"],
@@ -797,13 +817,13 @@ export default function AgendaScreen() {
     ["horarios", "Horários"],
   ] as const;
   const detailTabIndex = detailTabOptions.findIndex(([id]) => id === detailTab);
-  const detailTabSegmentWidth = Math.max(0, (detailTabWidth - 8) / 3);
+  const detailTabSegmentWidth = Math.max(0, (detailTabWidth - 10) / 3);
 
   useEffect(() => {
     if (filterSegmentWidth > 0)
       filterOffset.value = withSpring(filterIndex * filterSegmentWidth, {
         damping: 18,
-        stiffness: 240,
+        stiffness: 220,
       });
   }, [filterIndex, filterOffset, filterSegmentWidth]);
 
@@ -811,37 +831,55 @@ export default function AgendaScreen() {
     if (detailTabSegmentWidth > 0)
       detailTabOffset.value = withSpring(
         detailTabIndex * detailTabSegmentWidth,
-        { damping: 18, stiffness: 240 },
+        { damping: 18, stiffness: 220 },
       );
   }, [detailTabIndex, detailTabOffset, detailTabSegmentWidth]);
 
   return (
-    <SafeAreaView edges="{[" style="{s.root}" top"]}">
+    <SafeAreaView edges={["top"]} style={s.root}>
       {detail ? (
-        <Cabecalho apoio="MEUS VOOS" titulo="Detalhes do voo" voltar="{()"> setSelected(null)}
+        <Cabecalho
+          titulo="Detalhes do voo"
+          apoio="MEUS VOOS"
+          voltar={() => setSelected(null)}
           acao={() => void openFlight(detail.voo.id, true)}
         />
       ) : (
-        <ImageBackground ../../assets/images/ceu-asa.jpg")}" imageStyle="{s.heroImage}" resizeMode="cover" source="{require(" style="{s.heroHeader}">
-          <View style="{s.heroShade}">
-            <View style="{s.header}">
+        <ImageBackground
+          source={require("../../assets/images/ceu-asa.jpg")}
+          resizeMode="cover"
+          imageStyle={s.heroImage}
+          style={s.heroHeader}
+        >
+          <View style={s.heroShade}>
+            <View style={s.header}>
               <View>
-                <Text style="{s.headerEyebrow}">MEUS VOOS</Text>
-                <Text style="{s.headerTitle}">AGENDA DE VOOS</Text>
+                <Text style={s.headerEyebrow}>MEUS VOOS</Text>
+                <Text style={s.headerTitle}>AGENDA DE VOOS</Text>
               </View>
-              <View style="{s.headerActions}">
-                <Toque accessibilityLabel="Criar agendamento" accessibilityRole="button" onPress="{()"> router.push("/criar-agendamento")}
+              <View style={s.headerActions}>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel="Criar agendamento"
+                  onPress={() => router.push("/criar-agendamento")}
                   style={s.circleBtn}
                 >
-                  <Icon color="#FFFFFF" name="plus" size="{17}"/>
+                  <Icon name="plus" size={20} color="#FFFFFF" />
                 </Toque>
-                <Toque accessibilityLabel="Buscar voos" accessibilityRole="button" onPress="{()"> setSearchOpen((open) => !open)}
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel="Buscar voos"
+                  onPress={() => setSearchOpen((open) => !open)}
                   style={[
                     s.circleBtn,
                     searchOpen && { borderColor: CORES.ciano },
                   ]}
                 >
-                  <Icon "#FFFFFF"} : ? CORES.ciano color="{searchOpen" name="search" size="{16}"/>
+                  <Icon
+                    name="search"
+                    size={19}
+                    color={searchOpen ? CORES.ciano : "#FFFFFF"}
+                  />
                 </Toque>
               </View>
             </View>
@@ -850,82 +888,100 @@ export default function AgendaScreen() {
       )}
 
       {error ? (
-        <Toque onPress="{()"> void load()} style={s.error}>
-          <Text "#ffb6b6", 12 color: fontSize: style="{{" }}>
+        <Toque onPress={() => void load()} style={s.error}>
+          <Text style={{ color: "#ffb6b6", fontSize: 13 }}>
             {error} · Toque para tentar novamente
           </Text>
         </Toque>
       ) : null}
 
       {loading ? (
-        <ActivityIndicator 32 color="{CORES.ciano}" marginTop: style="{{" }}/>
+        <ActivityIndicator style={{ marginTop: 40 }} color={CORES.ciano} />
       ) : (
-        <ScrollView && 260 ]} contentContainerStyle="{[" editing paddingBottom: s.pageContent, showsVerticalScrollIndicator="{false}" { },>
+        <ScrollView
+          contentContainerStyle={[
+            s.pageContent,
+            editing && { paddingBottom: 280 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           {!detail ? (
             <>
               {searchOpen && (
-                <TextInput autoFocus onChangeText="{setSearchText}" placeholder="Buscar voo, aeroporto ou aeronave" placeholderTextColor="{CORES.muted}" style="{s.search}" value="{searchText}"/>
+                <TextInput
+                  value={searchText}
+                  onChangeText={setSearchText}
+                  placeholder="Buscar voo, aeroporto ou aeronave"
+                  placeholderTextColor={CORES.muted}
+                  style={s.search}
+                  autoFocus
+                />
               )}
 
-              <View style="{s.summaryCard}">
-                <View style="{s.summaryIcon}">
-                  <Icon color="{CORES.ciano}" name="airplane" size="{18}"/>
+              {/* Card Resumo do Dia */}
+              <View style={s.summaryCard}>
+                <View style={s.summaryIcon}>
+                  <Icon name="airplane" size={22} color={CORES.ciano} />
                 </View>
-                <Text style="{s.summaryTitle}">Resumo do dia</Text>
-                <Text style="{s.summarySubtitle}">
+                <Text style={s.summaryTitle}>Resumo do dia</Text>
+                <Text style={s.summarySubtitle}>
                   Agenda operacional · {formatDateFull(resumoDia)}
                 </Text>
 
-                <View style="{s.summaryRoute}">
-                  <View style="{s.summaryAirport}">
-                    <Text style="{s.summaryAirportCode}">
+                <View style={s.summaryRoute}>
+                  <View style={s.summaryAirport}>
+                    <Text style={s.summaryAirportCode}>
                       {voosDoDia[0]?.origem || "----"}
                     </Text>
-                    <Text numberOfLines="{1}" style="{s.summaryAirportCity}">
+                    <Text numberOfLines={1} style={s.summaryAirportCity}>
                       {voosDoDia[0]?.origem_cidade ||
                         (voosDoDia.length ? "Origem" : "Sem voo no dia")}
                     </Text>
                   </View>
 
-                  <View style="{s.summaryRouteLine}">
-                    <View style="{s.routeDot}"/>
-                    <View style="{s.dashedLine}"/>
-                    <Icon color="{CORES.azul}" name="airplane" size="{14}"/>
-                    <View style="{s.dashedLine}"/>
-                    <View style="{s.routeDot}"/>
+                  <View style={s.summaryRouteLine}>
+                    <View style={s.routeDot} />
+                    <View style={s.dashedLine} />
+                    <Icon name="airplane" size={16} color={CORES.destaque} />
+                    <View style={s.dashedLine} />
+                    <View style={s.routeDot} />
                   </View>
 
-                  <View "flex-end" alignItems: style="{[s.summaryAirport," { }]}>
-                    <Text style="{s.summaryAirportCode}">
+                  <View style={[s.summaryAirport, { alignItems: "flex-end" }]}>
+                    <Text style={s.summaryAirportCode}>
                       {voosDoDia[0]?.destino || "----"}
                     </Text>
-                    <Text numberOfLines="{1}" style="{s.summaryAirportCity}">
+                    <Text numberOfLines={1} style={s.summaryAirportCity}>
                       {voosDoDia[0]?.destino_cidade ||
                         (voosDoDia.length ? "Destino" : "Sem voo no dia")}
                     </Text>
                   </View>
                 </View>
 
-                <View style="{s.summaryDivider}"/>
+                <View style={s.summaryDivider} />
 
-                <View style="{s.summaryStats}">
-                  <View style="{s.summaryStat}">
-                    <Icon color="{CORES.azul}" name="calendar" size="{16}"/>
-                    <Text style="{s.summaryStatValue}">{voosDoDia.length}</Text>
-                    <Text style="{s.summaryStatLabel}">VOOS PROGRAMADOS</Text>
+                <View style={s.summaryStats}>
+                  <View style={s.summaryStat}>
+                    <Icon name="calendar" size={20} color={CORES.destaque} />
+                    <Text style={s.summaryStatValue}>{voosDoDia.length}</Text>
+                    <Text style={s.summaryStatLabel}>VOOS PROGRAMADOS</Text>
                   </View>
-                  <View style="{s.summaryStatDivider}"/>
-                  <View style="{s.summaryStat}">
-                    <Icon color="{CORES.azul}" name="clock" size="{16}"/>
-                    <Text style="{s.summaryStatValue}">{horasDoDia}</Text>
-                    <Text style="{s.summaryStatLabel}">HORAS PROGRAMADAS</Text>
+                  <View style={s.summaryStatDivider} />
+                  <View style={s.summaryStat}>
+                    <Icon name="clock" size={20} color={CORES.destaque} />
+                    <Text style={s.summaryStatValue}>{horasDoDia}</Text>
+                    <Text style={s.summaryStatLabel}>HORAS PROGRAMADAS</Text>
                   </View>
                 </View>
               </View>
 
-              <Text style="{s.sectionHeading}">ATIVIDADES</Text>
-              <View style="{s.activitiesRow}">
-                <Toque ${upcomingFlights.length}`} accessibilityLabel="{`Próximos" accessibilityRole="button" onPress="{()" voos:> {
+              {/* Atividades */}
+              <Text style={s.sectionHeading}>ATIVIDADES</Text>
+              <View style={s.activitiesRow}>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel={`Próximos voos: ${upcomingFlights.length}`}
+                  onPress={() => {
                     setFilter("todos");
                     const nextDate = nextFlight?.data_agendada?.slice(0, 10);
                     setSelectedDate(nextDate || null);
@@ -933,59 +989,57 @@ export default function AgendaScreen() {
                   }}
                   style={[s.activityCard, s.activityCardPrimary]}
                 >
-                  <Icon color="{CORES.ciano}" name="airplane" size="{16}"/>
-                  <Text numberOfLines="{1}" style="{s.activityTitlePrimary}">
-                    Próximos voos
-                  </Text>
-                  <Text style="{s.activityValuePrimary}">
+                  <Icon name="airplane" size={20} color={CORES.ciano} />
+                  <Text style={s.activityTitlePrimary}>Próximos voos</Text>
+                  <Text style={s.activityValuePrimary}>
                     {upcomingFlights.length}
                   </Text>
-                  <Text numberOfLines="{1}" style="{s.activityCaptionPrimary}">
-                    VER AGENDA
-                  </Text>
+                  <Text style={s.activityCaptionPrimary}>VER AGENDA</Text>
                 </Toque>
 
-                <Toque ${pendentesCount}`} a accessibilityLabel="{`Voos" accessibilityRole="button" aprovar: onPress="{()"> {
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel={`Voos a aprovar: ${pendentesCount}`}
+                  onPress={() => {
                     setFilter("aprovar");
                     setSelectedDate(null);
                   }}
                   style={s.activityCard}
                 >
-                  <Icon color="{CORES.ciano}" name="users" size="{16}"/>
-                  <Text numberOfLines="{1}" style="{s.activityTitle}">
-                    A aprovar
-                  </Text>
-                  <Text style="{s.activityValue}">{pendentesCount}</Text>
-                  <Text numberOfLines="{1}" style="{s.activityCaption}">
-                    PENDÊNCIAS
-                  </Text>
+                  <Icon name="users" size={20} color={CORES.ciano} />
+                  <Text style={s.activityTitle}>A aprovar</Text>
+                  <Text style={s.activityValue}>{pendentesCount}</Text>
+                  <Text style={s.activityCaption}>PENDÊNCIAS</Text>
                 </Toque>
 
-                <Toque ${horasMesFormatada}`} accessibilityLabel="{`Horas" accessibilityRole="button" mês: no onPress="{()"> {
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel={`Horas no mês: ${horasMesFormatada}`}
+                  onPress={() => {
                     setFilter("todos");
                     setSelectedDate(null);
                   }}
                   style={s.activityCard}
                 >
-                  <Icon color="{CORES.ciano}" name="clock" size="{16}"/>
-                  <Text numberOfLines="{1}" style="{s.activityTitle}">
-                    Horas no mês
-                  </Text>
-                  <Text style="{s.activityValue}">{horasMesFormatada}</Text>
-                  <Text numberOfLines="{1}" style="{s.activityCaption}">
-                    VER VOOS
-                  </Text>
+                  <Icon name="clock" size={20} color={CORES.ciano} />
+                  <Text style={s.activityTitle}>Horas no mês</Text>
+                  <Text style={s.activityValue}>{horasMesFormatada}</Text>
+                  <Text style={s.activityCaption}>VER VOOS</Text>
                 </Toque>
               </View>
 
-              <View style="{s.datePickerCard}">
-                <Text style="{s.datePickerTitle}">Selecionar data</Text>
-                <Text style="{s.datePickerSubtitle}">
+              {/* Seletor de Data */}
+              <View style={s.datePickerCard}>
+                <Text style={s.datePickerTitle}>Selecionar data</Text>
+                <Text style={s.datePickerSubtitle}>
                   Escolha o dia para ver a programação de voos
                 </Text>
 
-                <View style="{s.monthNavigation}">
-                  <Toque accessibilityLabel="Mês anterior" accessibilityRole="button" onPress="{()"> {
+                <View style={s.monthNavigation}>
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Mês anterior"
+                    onPress={() => {
                       const anchor = selectedDate || today();
                       const current = new Date(`${anchor}T12:00:00`);
                       const target = new Date(
@@ -1015,22 +1069,31 @@ export default function AgendaScreen() {
                     }}
                     style={s.monthArrow}
                   >
-                    <Icon color="#FFFFFF" name="chevron-left" size="{15}"/>
+                    <Icon name="chevron-left" size={18} color="#FFFFFF" />
                   </Toque>
 
-                  <Toque accessibilityLabel="Abrir calendário mensal" accessibilityRole="button" onPress="{()"> {
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Abrir calendário mensal"
+                    onPress={() => {
                       setCalendarMonth((selectedDate || today()).slice(0, 7));
                       setMonthPickerOpen(true);
                     }}
                     style={s.monthHeading}
                   >
-                    <Text style="{s.monthTitle}">
-                      {formatMonthYearPt(dateAnchor)}
+                    <Text style={s.monthTitle}>
+                      {dateAnchor.toLocaleDateString("pt-BR", {
+                        month: "long",
+                        year: "numeric",
+                      })}
                     </Text>
-                    <Icon color="#FFFFFF" name="chevron-down" size="{13}"/>
+                    <Icon name="chevron-down" size={14} color="#FFFFFF" />
                   </Toque>
 
-                  <Toque accessibilityLabel="Próximo mês" accessibilityRole="button" onPress="{()"> {
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Próximo mês"
+                    onPress={() => {
                       const anchor = selectedDate || today();
                       const current = new Date(`${anchor}T12:00:00`);
                       const target = new Date(
@@ -1060,13 +1123,22 @@ export default function AgendaScreen() {
                     }}
                     style={s.monthArrow}
                   >
-                    <Icon color="#FFFFFF" name="chevron-right" size="{15}"/>
+                    <Icon name="chevron-right" size={18} color="#FFFFFF" />
                   </Toque>
                 </View>
 
-                <ScrollView contentContainerStyle="{s.dayPills}" horizontal showsHorizontalScrollIndicator="{false}">
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={s.dayPills}
+                >
                   {calendarDays.map((date) => (
-                    <DiaAgenda data="{date}" date} key="{date}" selecionado="{selectedDate" temVoo="{flights.some("> flight.data_agendada?.slice(0, 10) === date,
+                    <DiaAgenda
+                      key={date}
+                      data={date}
+                      selecionado={selectedDate === date}
+                      temVoo={flights.some(
+                        (flight) => flight.data_agendada?.slice(0, 10) === date,
                       )}
                       onPress={() => {
                         setSelectedDate(date);
@@ -1076,10 +1148,13 @@ export default function AgendaScreen() {
                   ))}
                 </ScrollView>
 
-                <Toque accessibilityLabel="Mostrar voos de todas as datas" accessibilityRole="button" onPress="{()"> setSelectedDate(null)}
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel="Mostrar voos de todas as datas"
+                  onPress={() => setSelectedDate(null)}
                   style={s.showAllDates}
                 >
-                  <Text style="{s.showAllDatesText}">
+                  <Text style={s.showAllDatesText}>
                     {selectedDate
                       ? "Ver todos os voos"
                       : "Todas as datas selecionadas"}
@@ -1087,33 +1162,56 @@ export default function AgendaScreen() {
                 </Toque>
               </View>
 
-              <View style="{s.scheduleHeading}">
-                <View style="{s.scheduleDot}"/>
-                <Text style="{s.scheduleTitle}">VOOS PROGRAMADOS</Text>
-                <View style="{s.scheduleDot}"/>
+              {/* Voos Programados */}
+              <View style={s.scheduleHeading}>
+                <View style={s.scheduleDot} />
+                <Text style={s.scheduleTitle}>VOOS PROGRAMADOS</Text>
+                <View style={s.scheduleDot} />
               </View>
-              <Text style="{s.scheduleDate}">
+              <Text style={s.scheduleDate}>
                 {selectedDate ? formatDateFull(selectedDate) : "Todas as datas"}
               </Text>
 
-              <ScrollView contentContainerStyle="{s.filterBar}" horizontal onLayout="{(event)" showsHorizontalScrollIndicator="{false}" style="{s.filterScroll}">
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={s.filterScroll}
+                contentContainerStyle={s.filterBar}
+                onLayout={(event) =>
                   setFilterWidth(event.nativeEvent.layout.width)
                 }
               >
-                <View style="{s.filterTrack}">
+                <View style={s.filterTrack}>
                   {filterSegmentWidth > 0 && (
-                    <Animated.View ]} filterIndicatorStyle, filterSegmentWidth pointerEvents="none" s.filterIndicator, style="{[" width: { },/>
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        s.filterIndicator,
+                        { width: filterSegmentWidth },
+                        filterIndicatorStyle,
+                      ]}
+                    />
                   )}
                   {FILTERS.map(([id, label]) => {
                     const active = filter === id;
                     return (
-                      <Toque accessibilityRole="button" accessibilityState="{{" active haptico="selecao" key="{id}" onPress="{()" selected: }}> {
+                      <Toque
+                        key={id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        haptico="selecao"
+                        onPress={() => {
                           setFilter(id);
                           setSelectedDate(null);
                         }}
                         style={s.filterSegment}
                       >
-                        <Text && ]} active s.filterSegmentText, s.filterSegmentTextActive, style="{[">
+                        <Text
+                          style={[
+                            s.filterSegmentText,
+                            active && s.filterSegmentTextActive,
+                          ]}
+                        >
                           {label}
                         </Text>
                       </Toque>
@@ -1123,21 +1221,36 @@ export default function AgendaScreen() {
               </ScrollView>
 
               {visible.length ? (
-                <Animated.View "all"}`} entering="{FadeInDown.duration(220)}" key="{`${filter}-${selectedDate" ||>
+                <Animated.View
+                  key={`${filter}-${selectedDate || "all"}`}
+                  entering={FadeInDown.duration(240)}
+                >
                   {visible.map((f) => (
-                    <CardVooItem key="{f.id}" onPress="{()" voo="{f}"> void openFlight(f.id)}
+                    <CardVooItem
+                      key={f.id}
+                      voo={f}
+                      onPress={() => void openFlight(f.id)}
                       isNextFlight={f.id === nextFlightId}
                     />
                   ))}
                 </Animated.View>
               ) : (
-                <Vazio icone="calendar" texto="Altere o filtro ou use a busca para localizar outro voo." titulo="Nenhum voo neste filtro"/>
+                <Vazio
+                  icone="calendar"
+                  titulo="Nenhum voo neste filtro"
+                  texto="Altere o filtro ou use a busca para localizar outro voo."
+                />
               )}
             </>
           ) : (
             <>
-              <View 12 marginBottom: style="{{" }}>
-                <CardVooDetalhe imagemAeronave obterImagemAeronave(detail.voo) voo="{detail.voo}" || }/>
+              <View style={{ marginBottom: 14 }}>
+                <CardVooDetalhe
+                  voo={detail.voo}
+                  imagemAeronave={
+                    obterImagemAeronave(detail.voo) || imagemAeronave
+                  }
+                />
               </View>
 
               {action("Acompanhar voo", "map", () =>
@@ -1147,21 +1260,39 @@ export default function AgendaScreen() {
                 }),
               )}
 
-              <View onLayout="{(event)">
+              <View
+                onLayout={(event) =>
                   setDetailTabWidth(event.nativeEvent.layout.width)
                 }
                 style={s.detailTabTrack}
               >
                 {detailTabSegmentWidth > 0 && (
-                  <Animated.View ]} detailTabIndicatorStyle, detailTabSegmentWidth pointerEvents="none" s.filterIndicator, style="{[" width: { },/>
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      s.filterIndicator,
+                      { width: detailTabSegmentWidth },
+                      detailTabIndicatorStyle,
+                    ]}
+                  />
                 )}
                 {detailTabOptions.map(([id, label]) => {
                   const active = detailTab === id;
                   return (
-                    <Toque accessibilityRole="button" accessibilityState="{{" active haptico="selecao" key="{id}" onPress="{()" selected: }}> setDetailTab(id)}
+                    <Toque
+                      key={id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      haptico="selecao"
+                      onPress={() => setDetailTab(id)}
                       style={s.filterSegment}
                     >
-                      <Text && ]} active s.filterSegmentText, s.filterSegmentTextActive, style="{[">
+                      <Text
+                        style={[
+                          s.filterSegmentText,
+                          active && s.filterSegmentTextActive,
+                        ]}
+                      >
                         {label}
                       </Text>
                     </Toque>
@@ -1169,13 +1300,17 @@ export default function AgendaScreen() {
                 })}
               </View>
 
-              <Animated.View entering="{FadeInDown.duration(220)}" key="{detailTab}" style="{s.detailTabContent}">
+              <Animated.View
+                key={detailTab}
+                entering={FadeInDown.duration(240)}
+                style={s.detailTabContent}
+              >
                 {detailTab === "checklist" && (
                   <>
-                    <Text style="{s.section}">PREPARAÇÃO DA AERONAVE</Text>
-                    <View style="{s.panel}">
-                      <Text style="{s.rowTitle}">Checklist pré-voo</Text>
-                      <Text 3 marginTop: style="{[s.secondary," { }]}>
+                    <Text style={s.section}>PREPARAÇÃO DA AERONAVE</Text>
+                    <View style={s.panel}>
+                      <Text style={s.rowTitle}>Checklist pré-voo</Text>
+                      <Text style={[s.secondary, { marginTop: 4 }]}>
                         Confira a aeronave e a tripulação antes da operação.
                       </Text>
                     </View>
@@ -1190,14 +1325,14 @@ export default function AgendaScreen() {
 
                 {detailTab === "briefing" && (
                   <>
-                    <Text style="{s.section}">BRIEFING E TRIPULAÇÃO</Text>
-                    <View style="{s.panel}">
-                      <Text style="{s.rowTitle}">Informações do briefing</Text>
-                      <Text 3 marginTop: style="{[s.secondary," { }]}>
+                    <Text style={s.section}>BRIEFING E TRIPULAÇÃO</Text>
+                    <View style={s.panel}>
+                      <Text style={s.rowTitle}>Informações do briefing</Text>
+                      <Text style={[s.secondary, { marginTop: 4 }]}>
                         {detail.voo.mensagem ||
                           "Nenhuma observação operacional cadastrada."}
                       </Text>
-                      <Text 3 marginTop: style="{[s.secondary," { }]}>
+                      <Text style={[s.secondary, { marginTop: 4 }]}>
                         Piloto: {detail.voo.piloto_nome || "—"} · Copiloto:{" "}
                         {detail.voo.copiloto_nome || "—"}
                       </Text>
@@ -1210,31 +1345,34 @@ export default function AgendaScreen() {
                       () => void openBriefing(detail.voo),
                     )}
 
-                    <Text style="{s.section}">HOSPEDAGEM DA TRIPULAÇÃO</Text>
+                    <Text style={s.section}>HOSPEDAGEM DA TRIPULAÇÃO</Text>
                     {detail.hospedagens.length ? (
                       detail.hospedagens.map((h, i) => (
-                        <View key="{i}" style="{s.panel}">
+                        <View key={i} style={s.panel}>
                           {Object.entries(h)
                             .filter(
                               ([, value]) =>
                                 value != null && typeof value !== "object",
                             )
                             .map(([key, value]) => (
-                              <Text key="{key}" style="{s.secondary}">
+                              <Text key={key} style={s.secondary}>
                                 {key.replace(/_/g, " ")}: {String(value)}
                               </Text>
                             ))}
                         </View>
                       ))
                     ) : (
-                      <View style="{s.panel}">
-                        <Text style="{s.secondary}">
+                      <View style={s.panel}>
+                        <Text style={s.secondary}>
                           Nenhuma hospedagem vinculada a este voo.
                         </Text>
                       </View>
                     )}
 
-                    <Toque accessibilityLabel="Criar nova perna nesta solicitação" accessibilityRole="button" onPress="{()"> {
+                    <Toque
+                      accessibilityRole="button"
+                      accessibilityLabel="Criar nova perna nesta solicitação"
+                      onPress={() => {
                         const jornada = detail.jornadas[0];
                         const ultimaPerna =
                           jornada?.pernas?.[jornada.pernas.length - 1];
@@ -1259,13 +1397,13 @@ export default function AgendaScreen() {
                       style={[
                         s.action,
                         {
-                          backgroundColor: CORES.azul,
-                          borderColor: CORES.azul,
+                          backgroundColor: CORES.destaque,
+                          borderColor: CORES.destaque,
                         },
                       ]}
                     >
-                      <Icon color="#fff" name="plus-circle" size="{16}"/>
-                      <Text "#FFFFFF" color: style="{[s.actionText," { }]}>
+                      <Icon name="plus-circle" size={18} color="#fff" />
+                      <Text style={[s.actionText, { color: "#FFFFFF" }]}>
                         Nova perna nesta solicitação
                       </Text>
                     </Toque>
@@ -1274,7 +1412,7 @@ export default function AgendaScreen() {
 
                 {detailTab === "horarios" && (
                   <>
-                    <Text style="{s.section}">DIÁRIO DE BORDO</Text>
+                    <Text style={s.section}>DIÁRIO DE BORDO</Text>
                     {action("Completar e assinar diário", "book-open", () =>
                       router.push({
                         pathname: "/diario-bordo",
@@ -1282,24 +1420,35 @@ export default function AgendaScreen() {
                       }),
                     )}
 
-                    <Text style="{s.section}">HORÁRIOS · UTC</Text>
+                    <Text style={s.section}>HORÁRIOS · UTC</Text>
                     {detail.jornadas.length ? (
                       detail.jornadas.map((j) => (
-                        <View key="{j.id}" style="{s.panel}">
-                          <Text style="{s.rowTitle}">Jornada · {j.status}</Text>
+                        <View key={j.id} style={s.panel}>
+                          <Text style={s.rowTitle}>Jornada · {j.status}</Text>
                           {(j.pernas || []).map((leg) => (
-                            <View key="{leg.id}" style="{s.leg}">
-                              <Text style="{s.rowTitle}">
+                            <View key={leg.id} style={s.leg}>
+                              <Text style={s.rowTitle}>
                                 Perna {leg.numero} · {leg.origem} →{" "}
                                 {leg.destino}
                               </Text>
-                              <Text style="{s.secondary}">
+                              <Text style={s.secondary}>
                                 AC {hhmm(leg.horario_ac) || "—"} · DEP{" "}
                                 {hhmm(leg.horario_dep) || "—"} · POU{" "}
                                 {hhmm(leg.horario_pouso) || "—"} · COR{" "}
                                 {hhmm(leg.horario_corte) || "—"}
                               </Text>
-                              <Text : ? CORES.ciano, CORES.verde ]} color: leg.diario_assinado_pic leg.diario_confirmado s.secondary, style="{[" { || },>
+                              <Text
+                                style={[
+                                  s.secondary,
+                                  {
+                                    color:
+                                      leg.diario_confirmado ||
+                                      leg.diario_assinado_pic
+                                        ? CORES.verde
+                                        : CORES.ciano,
+                                  },
+                                ]}
+                              >
                                 {leg.diario_confirmado ||
                                 leg.diario_assinado_pic
                                   ? "DIÁRIO ASSINADO"
@@ -1310,7 +1459,8 @@ export default function AgendaScreen() {
                               {!leg.diario_confirmado &&
                               !leg.diario_assinado_pic &&
                               !leg.diario_fechado ? (
-                                <Toque onPress="{()"> {
+                                <Toque
+                                  onPress={() => {
                                     setEditing({ journeyId: j.id, leg });
                                     setTimes({
                                       horario_ac: hhmm(leg.horario_ac),
@@ -1320,7 +1470,7 @@ export default function AgendaScreen() {
                                     });
                                   }}
                                 >
-                                  <Text style="{s.link}">
+                                  <Text style={s.link}>
                                     Registrar / corrigir horários
                                   </Text>
                                 </Toque>
@@ -1330,8 +1480,8 @@ export default function AgendaScreen() {
                         </View>
                       ))
                     ) : (
-                      <View style="{s.panel}">
-                        <Text style="{s.secondary}">
+                      <View style={s.panel}>
+                        <Text style={s.secondary}>
                           Nenhuma jornada registrada para este voo.
                         </Text>
                       </View>
@@ -1344,20 +1494,29 @@ export default function AgendaScreen() {
         </ScrollView>
       )}
 
-      <Modal animationType="fade" onRequestClose="{()" transparent visible="{monthPickerOpen}"> setMonthPickerOpen(false)}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={monthPickerOpen}
+        onRequestClose={() => setMonthPickerOpen(false)}
       >
-        <View style="{s.modalBackdrop}">
-          <View style="{s.monthSheet}">
-            <View style="{s.between}">
-              <Text style="{s.monthSheetTitle}">Escolher data</Text>
-              <Toque accessibilityLabel="Fechar calendário mensal" accessibilityRole="button" onPress="{()"> setMonthPickerOpen(false)}
+        <View style={s.modalBackdrop}>
+          <View style={s.monthSheet}>
+            <View style={s.between}>
+              <Text style={s.monthSheetTitle}>Escolher data</Text>
+              <Toque
+                accessibilityRole="button"
+                accessibilityLabel="Fechar calendário mensal"
+                onPress={() => setMonthPickerOpen(false)}
                 hitSlop={10}
               >
-                <Icon color="#fff" name="x" size="{19}"/>
+                <Icon name="x" size={22} color="#fff" />
               </Toque>
             </View>
-            <View 14 marginTop: style="{[s.between," { }]}>
-              <Toque accessibilityLabel="Mês anterior" onPress="{()"> {
+            <View style={[s.between, { marginTop: 18 }]}>
+              <Toque
+                accessibilityLabel="Mês anterior"
+                onPress={() => {
                   const prev = new Date(
                     monthDate.getFullYear(),
                     monthDate.getMonth() - 1,
@@ -1368,10 +1527,17 @@ export default function AgendaScreen() {
                 }}
                 style={s.calendarArrow}
               >
-                <Icon color="{CORES.ciano}" name="chevron-left" size="{16}"/>
+                <Icon name="chevron-left" color={CORES.ciano} size={18} />
               </Toque>
-              <Text style="{s.rowTitle}">{formatMonthYearPt(monthDate)}</Text>
-              <Toque accessibilityLabel="Próximo mês" onPress="{()"> {
+              <Text style={s.rowTitle}>
+                {monthDate.toLocaleDateString("pt-BR", {
+                  month: "long",
+                  year: "numeric",
+                })}
+              </Text>
+              <Toque
+                accessibilityLabel="Próximo mês"
+                onPress={() => {
                   const next = new Date(
                     monthDate.getFullYear(),
                     monthDate.getMonth() + 1,
@@ -1382,50 +1548,69 @@ export default function AgendaScreen() {
                 }}
                 style={s.calendarArrow}
               >
-                <Icon color="{CORES.ciano}" name="chevron-right" size="{16}"/>
+                <Icon name="chevron-right" color={CORES.ciano} size={18} />
               </Toque>
             </View>
-            <View style="{s.monthGrid}">
+            <View style={s.monthGrid}>
               {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(
                 (weekday) => (
-                  <Text key="{weekday}" style="{s.weekdayLabel}">
+                  <Text key={weekday} style={s.weekdayLabel}>
                     {weekday}
                   </Text>
                 ),
               )}
               {monthCells.map((d, index) => {
                 if (!d)
-                  return <View key="{`blank-${index}`}" style="{s.monthCell}"/>;
+                  return <View key={`blank-${index}`} style={s.monthCell} />;
                 const isSelected = selectedDate === d;
                 const hasFlight = flights.some(
                   (f) => f.data_agendada?.slice(0, 10) === d,
                 );
                 return (
-                  <Toque "T12:00:00", "full" ).toLocaleDateString("pt-BR", + Date( accessibilityLabel="{new" accessibilityRole="button" accessibilityState="{{" d dateStyle: isSelected key="{d}" onPress="{()" selected: { })} }}> {
+                  <Toque
+                    key={d}
+                    accessibilityRole="button"
+                    accessibilityLabel={new Date(
+                      d + "T12:00:00",
+                    ).toLocaleDateString("pt-BR", { dateStyle: "full" })}
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => {
                       setSelectedDate(d);
                       setCalendarMonth(d.slice(0, 7));
                       setMonthPickerOpen(false);
                     }}
                     style={[s.monthCell, isSelected && s.selectedDay]}
                   >
-                    <Text && CORES.cianoEscuro ]} color: isSelected s.monthCellText, style="{[" { },>
+                    <Text
+                      style={[
+                        s.monthCellText,
+                        isSelected && { color: CORES.cianoEscuro },
+                      ]}
+                    >
                       {Number(d.slice(-2))}
                     </Text>
                     {hasFlight ? (
-                      <View && CORES.cianoEscuro ]} backgroundColor: isSelected s.monthCellDot, style="{[" { },/>
+                      <View
+                        style={[
+                          s.monthCellDot,
+                          isSelected && { backgroundColor: CORES.cianoEscuro },
+                        ]}
+                      />
                     ) : null}
                   </Toque>
                 );
               })}
             </View>
             {selectedDate ? (
-              <Toque accessibilityRole="button" onPress="{()"> {
+              <Toque
+                accessibilityRole="button"
+                onPress={() => {
                   setSelectedDate(null);
                   setMonthPickerOpen(false);
                 }}
                 style={s.clearMonthDate}
               >
-                <Text style="{s.clearDateText}">
+                <Text style={s.clearDateText}>
                   Remover filtro de data · ver todos os voos
                 </Text>
               </Toque>
@@ -1435,16 +1620,16 @@ export default function AgendaScreen() {
       </Modal>
 
       {editing && (
-        <View + 12 bottom: insets.bottom style="{[s.editor," { }]}>
-          <View style="{s.between}">
-            <Text style="{s.rowTitle}">
+        <View style={[s.editor, { bottom: insets.bottom + 12 }]}>
+          <View style={s.between}>
+            <Text style={s.rowTitle}>
               Horários da perna {editing.leg.numero} · UTC
             </Text>
-            <Toque onPress="{()"> setEditing(null)}>
-              <Icon color="#fff" name="x" size="{20}"/>
+            <Toque onPress={() => setEditing(null)}>
+              <Icon name="x" size={23} color="#fff" />
             </Toque>
           </View>
-          <View style="{s.timeGrid}">
+          <View style={s.timeGrid}>
             {(
               [
                 "horario_ac",
@@ -1453,19 +1638,27 @@ export default function AgendaScreen() {
                 "horario_corte",
               ] as const
             ).map((key, i) => (
-              <View "47%" key="{key}" style="{{" width: }}>
-                <Text style="{s.secondary}">
+              <View key={key} style={{ width: "47%" }}>
+                <Text style={s.secondary}>
                   {["AC", "DEP", "POU", "COR"][i]}
                 </Text>
-                <TextInput keyboardType="numbers-and-punctuation" onChangeText="{(v)" placeholder="HH:MM" placeholderTextColor="{CORES.muted}" style="{s.input}" value="{times[key]}"> setTimes((p) => ({ ...p, [key]: v }))}
+                <TextInput
+                  style={s.input}
+                  placeholder="HH:MM"
+                  placeholderTextColor={CORES.muted}
+                  keyboardType="numbers-and-punctuation"
+                  value={times[key]}
+                  onChangeText={(v) => setTimes((p) => ({ ...p, [key]: v }))}
                 />
               </View>
             ))}
           </View>
-          <Toque disabled="{saving}" onPress="{()"> void saveTimes()}
+          <Toque
+            disabled={saving}
+            onPress={() => void saveTimes()}
             style={s.primary}
           >
-            <Text style="{s.primaryText}">
+            <Text style={s.primaryText}>
               {saving ? "Salvando…" : "Salvar horários"}
             </Text>
           </Toque>
@@ -1481,49 +1674,49 @@ const s = StyleSheet.create({
     backgroundColor: CORES.fundo,
   },
   heroHeader: {
-    minHeight: 96,
-    backgroundColor: "#071C36",
+    minHeight: 122,
+    backgroundColor: "#08203E",
   },
   heroImage: {
-    opacity: 0.42,
+    opacity: 0.55,
   },
   heroShade: {
     flex: 1,
-    minHeight: 96,
-    backgroundColor: "rgba(5, 18, 36, 0.72)",
+    minHeight: 122,
+    backgroundColor: "rgba(5, 20, 40, 0.68)",
     justifyContent: "flex-end",
     borderBottomWidth: 1,
     borderBottomColor: CORES.cardBorda,
   },
   header: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   headerEyebrow: {
     color: CORES.ciano,
-    fontSize: 9,
+    fontSize: 10,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 1.3,
+    letterSpacing: 1.5,
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontSize: 18,
+    fontSize: 22,
     fontFamily: "Inter_700Bold",
-    marginTop: 1,
+    marginTop: 2,
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   circleBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
@@ -1531,58 +1724,57 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   pageContent: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 110,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 120,
   },
   search: {
-    height: 40,
-    borderRadius: 12,
+    height: 46,
+    borderRadius: 14,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
     color: "#FFFFFF",
-    paddingHorizontal: 12,
-    fontSize: 13,
-    marginBottom: 12,
+    paddingHorizontal: 14,
+    marginBottom: 14,
   },
   summaryCard: {
     backgroundColor: CORES.cardDestaque,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 12,
+    borderRadius: 22,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 16,
     borderWidth: 1,
     borderColor: CORES.cardDestaqueBorda,
   },
   summaryIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    backgroundColor: "rgba(22, 142, 255, 0.16)",
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: "rgba(22, 142, 255, 0.18)",
     borderWidth: 1,
-    borderColor: "rgba(79, 209, 255, 0.25)",
+    borderColor: "rgba(79, 209, 255, 0.28)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   summaryTitle: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 16,
+    fontSize: 19,
   },
   summarySubtitle: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 12,
+    marginTop: 3,
   },
   summaryRoute: {
-    minHeight: 48,
-    marginTop: 10,
+    minHeight: 62,
+    marginTop: 14,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   summaryAirport: {
     flex: 1,
@@ -1591,26 +1783,26 @@ const s = StyleSheet.create({
   summaryAirportCode: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 17,
-    letterSpacing: 0.3,
+    fontSize: 20,
+    letterSpacing: 0.4,
   },
   summaryAirportCity: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_500Medium",
-    fontSize: 10,
-    marginTop: 1,
+    fontSize: 11,
+    marginTop: 2,
   },
   summaryRouteLine: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 6,
   },
   summaryDivider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: "rgba(174, 194, 217, 0.2)",
-    marginTop: 8,
-    marginBottom: 10,
+    backgroundColor: "rgba(180, 199, 223, 0.22)",
+    marginTop: 10,
+    marginBottom: 14,
   },
   summaryStats: {
     flexDirection: "row",
@@ -1619,44 +1811,44 @@ const s = StyleSheet.create({
   summaryStat: {
     flex: 1,
     alignItems: "center",
-    gap: 2,
+    gap: 3,
   },
   summaryStatValue: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 16,
+    fontSize: 18,
   },
   summaryStatLabel: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_600SemiBold",
-    fontSize: 8,
-    letterSpacing: 0.4,
+    fontSize: 9,
+    letterSpacing: 0.5,
     textAlign: "center",
   },
   summaryStatDivider: {
     width: StyleSheet.hairlineWidth,
-    height: 34,
-    backgroundColor: "rgba(174, 194, 217, 0.2)",
+    height: 42,
+    backgroundColor: "rgba(180, 199, 223, 0.22)",
   },
   sectionHeading: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_700Bold",
-    fontSize: 10,
-    letterSpacing: 1.1,
-    marginTop: 16,
-    marginBottom: 8,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    marginTop: 20,
+    marginBottom: 10,
   },
   activitiesRow: {
     flexDirection: "row",
-    gap: 7,
+    gap: 8,
   },
   activityCard: {
     flex: 1,
     minWidth: 0,
-    minHeight: 96,
-    borderRadius: 15,
-    paddingHorizontal: 8,
-    paddingVertical: 10,
+    minHeight: 118,
+    borderRadius: 18,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
@@ -1670,43 +1862,43 @@ const s = StyleSheet.create({
   activityTitle: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_600SemiBold",
-    fontSize: 10,
-    marginTop: 2,
+    fontSize: 11,
+    marginTop: 4,
   },
   activityTitlePrimary: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 10,
-    marginTop: 2,
+    fontSize: 11,
+    marginTop: 4,
   },
   activityValue: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 17,
+    fontSize: 19,
   },
   activityValuePrimary: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 18,
+    fontSize: 20,
   },
   activityCaption: {
     color: CORES.muted,
     fontFamily: "Inter_700Bold",
-    fontSize: 7.5,
-    letterSpacing: 0.5,
+    fontSize: 8,
+    letterSpacing: 0.6,
   },
   activityCaptionPrimary: {
     color: CORES.ciano,
     fontFamily: "Inter_700Bold",
-    fontSize: 7.5,
-    letterSpacing: 0.5,
+    fontSize: 8,
+    letterSpacing: 0.6,
   },
   datePickerCard: {
-    marginTop: 14,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 9,
-    borderRadius: 16,
+    marginTop: 18,
+    paddingHorizontal: 14,
+    paddingTop: 16,
+    paddingBottom: 12,
+    borderRadius: 20,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
@@ -1714,26 +1906,26 @@ const s = StyleSheet.create({
   datePickerTitle: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 14,
+    fontSize: 16,
   },
   datePickerSubtitle: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_500Medium",
-    fontSize: 10,
+    fontSize: 11,
     marginTop: 2,
   },
   monthNavigation: {
-    marginTop: 9,
+    marginTop: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   monthArrow: {
-    width: 28,
-    height: 28,
+    width: 34,
+    height: 34,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 9,
+    borderRadius: 11,
     backgroundColor: CORES.pillBg,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
@@ -1742,49 +1934,50 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
+    gap: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
   monthTitle: {
     color: "#FFFFFF",
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_700Bold",
+    textTransform: "capitalize",
   },
   dayPills: {
     alignItems: "center",
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 2,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   dayPillTouch: {
-    width: 42,
+    width: 50,
   },
   dayPill: {
-    width: 40,
-    minHeight: 50,
+    width: 48,
+    minHeight: 62,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 5,
-    borderRadius: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
     backgroundColor: CORES.pillBg,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
   },
   dayPillSelected: {
-    backgroundColor: CORES.azul,
+    backgroundColor: CORES.destaque,
     borderColor: CORES.ciano,
   },
   dayNumber: {
     color: "#FFFFFF",
-    fontSize: 13,
-    lineHeight: 15,
+    fontSize: 15,
+    lineHeight: 18,
     fontFamily: "Inter_700Bold",
   },
   dayName: {
     color: CORES.textoSecundario,
-    fontSize: 8.5,
-    lineHeight: 11,
+    fontSize: 9,
+    lineHeight: 12,
     fontFamily: "Inter_600SemiBold",
     marginTop: 2,
   },
@@ -1793,9 +1986,9 @@ const s = StyleSheet.create({
   },
   dayDot: {
     position: "absolute",
-    bottom: 3,
-    width: 3.5,
-    height: 3.5,
+    bottom: 4,
+    width: 4,
+    height: 4,
     borderRadius: 2,
     backgroundColor: "transparent",
   },
@@ -1807,45 +2000,46 @@ const s = StyleSheet.create({
   },
   showAllDates: {
     alignSelf: "center",
-    paddingHorizontal: 8,
-    paddingTop: 2,
+    paddingHorizontal: 10,
+    paddingTop: 4,
+    paddingBottom: 2,
   },
   showAllDatesText: {
     color: CORES.ciano,
     fontFamily: "Inter_600SemiBold",
-    fontSize: 10,
+    fontSize: 11,
   },
   scheduleHeading: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    marginTop: 18,
+    gap: 8,
+    marginTop: 22,
     marginBottom: 2,
   },
   scheduleDot: {
-    width: 3.5,
-    height: 3.5,
+    width: 4,
+    height: 4,
     borderRadius: 2,
     backgroundColor: CORES.ciano,
   },
   scheduleTitle: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    letterSpacing: 1.1,
+    fontSize: 12,
+    letterSpacing: 1.2,
   },
   scheduleDate: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_500Medium",
-    fontSize: 10,
+    fontSize: 11,
     textAlign: "center",
-    marginBottom: 10,
+    marginBottom: 12,
   },
   filterScroll: {
     width: "100%",
-    height: 40,
-    marginBottom: 12,
+    height: 48,
+    marginBottom: 14,
   },
   filterBar: {
     flexGrow: 1,
@@ -1854,7 +2048,7 @@ const s = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    padding: 4,
+    padding: 5,
     borderRadius: 999,
     backgroundColor: CORES.card,
     borderWidth: 1,
@@ -1863,23 +2057,23 @@ const s = StyleSheet.create({
   },
   filterIndicator: {
     position: "absolute",
-    left: 4,
-    top: 4,
-    bottom: 4,
+    left: 5,
+    top: 5,
+    bottom: 5,
     borderRadius: 999,
-    backgroundColor: CORES.azul,
+    backgroundColor: CORES.destaque,
   },
   filterSegment: {
     flex: 1,
     minWidth: 0,
-    height: 30,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
   },
   filterSegmentText: {
     color: CORES.textoSecundario,
     fontFamily: "Inter_600SemiBold",
-    fontSize: 10.5,
+    fontSize: 11,
     textAlign: "center",
   },
   filterSegmentTextActive: {
@@ -1888,17 +2082,17 @@ const s = StyleSheet.create({
   },
   flightRowTouch: {
     width: "100%",
-    marginBottom: 8,
-    borderRadius: 15,
+    marginBottom: 10,
+    borderRadius: 18,
   },
   scheduledFlightCard: {
-    minHeight: 64,
+    minHeight: 76,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 15,
+    gap: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 18,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
@@ -1908,16 +2102,16 @@ const s = StyleSheet.create({
     borderColor: CORES.cardDestaqueBorda,
   },
   scheduledFlightIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: CORES.pillBg,
   },
   scheduledFlightDivider: {
     width: 1,
-    height: 30,
+    height: 36,
     backgroundColor: CORES.cardBorda,
   },
   scheduledFlightInfo: {
@@ -1927,19 +2121,19 @@ const s = StyleSheet.create({
   scheduledFlightRoute: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 13,
+    fontSize: 14,
   },
   scheduledFlightMeta: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    marginTop: 4,
+    gap: 6,
+    marginTop: 5,
   },
   scheduledFlightRegistration: {
     flexShrink: 1,
     color: CORES.textoSecundario,
     fontFamily: "Inter_500Medium",
-    fontSize: 10,
+    fontSize: 11,
   },
   scheduledFlightDot: {
     width: 3,
@@ -1948,29 +2142,29 @@ const s = StyleSheet.create({
     backgroundColor: CORES.muted,
   },
   scheduledFlightArrow: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     backgroundColor: CORES.pillBg,
     alignItems: "center",
     justifyContent: "center",
   },
   statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: 999,
   },
   statusBadgeText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontFamily: "Inter_700Bold",
   },
   detailTabTrack: {
-    minHeight: 40,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 8,
-    marginBottom: 6,
-    padding: 4,
+    marginTop: 10,
+    marginBottom: 8,
+    padding: 5,
     borderRadius: 999,
     backgroundColor: CORES.card,
     borderWidth: 1,
@@ -1978,17 +2172,17 @@ const s = StyleSheet.create({
     overflow: "hidden",
   },
   detailTabContent: {
-    gap: 6,
+    gap: 8,
   },
   detailFlightCard: {
     backgroundColor: CORES.card,
     borderColor: CORES.cardBorda,
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 22,
     overflow: "hidden",
   },
   detailCover: {
-    height: 96,
+    height: 116,
     overflow: "hidden",
     backgroundColor: CORES.pillBg,
   },
@@ -2003,9 +2197,9 @@ const s = StyleSheet.create({
   },
   detailCoverShade: {
     flex: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: "rgba(5, 18, 36, 0.48)",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: "rgba(5, 20, 40, 0.48)",
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
@@ -2017,20 +2211,20 @@ const s = StyleSheet.create({
   },
   detailCoverFlight: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_700Bold",
   },
   detailCoverRegistration: {
     color: "rgba(255,255,255,0.85)",
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: "Inter_600SemiBold",
   },
   detailRouteRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingTop: 12,
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingTop: 16,
   },
   detailAirport: {
     flex: 1,
@@ -2038,14 +2232,14 @@ const s = StyleSheet.create({
   },
   detailAirportCode: {
     color: "#FFFFFF",
-    fontSize: 21,
+    fontSize: 26,
     fontFamily: "Inter_700Bold",
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   detailAirportCity: {
     color: CORES.muted,
-    fontSize: 10,
-    marginTop: 1,
+    fontSize: 11,
+    marginTop: 2,
   },
   detailRouteCenter: {
     flex: 0.9,
@@ -2057,12 +2251,12 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
+    gap: 6,
   },
   routeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
     backgroundColor: CORES.ciano,
   },
   dashedLine: {
@@ -2070,15 +2264,15 @@ const s = StyleSheet.create({
     height: 1,
     borderBottomWidth: 1,
     borderStyle: "dashed",
-    borderColor: "rgba(174, 194, 217, 0.45)",
+    borderColor: "rgba(180, 199, 223, 0.5)",
   },
   detailPlane: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: "rgba(22, 142, 255, 0.16)",
     borderWidth: 1,
-    borderColor: "rgba(79, 209, 255, 0.32)",
+    borderColor: "rgba(79, 209, 255, 0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2086,16 +2280,16 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    gap: 10,
+    marginTop: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: CORES.cardBorda,
   },
   detailFlightTime: {
     color: "#FFFFFF",
-    fontSize: 10.5,
+    fontSize: 11,
     fontFamily: "Inter_600SemiBold",
   },
   detailFlightDate: {
@@ -2111,64 +2305,64 @@ const s = StyleSheet.create({
   },
   section: {
     color: CORES.muted,
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 1.2,
-    marginTop: 12,
-    marginBottom: 6,
+    letterSpacing: 1.4,
+    marginTop: 16,
+    marginBottom: 8,
   },
   secondary: {
-    fontSize: 12,
+    fontSize: 13,
     color: CORES.textoSecundario,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   link: {
     color: CORES.ciano,
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_700Bold",
-    marginTop: 6,
+    marginTop: 8,
   },
   rowTitle: {
     color: "#FFFFFF",
-    fontSize: 13.5,
+    fontSize: 15,
     fontFamily: "Inter_700Bold",
   },
   panel: {
     backgroundColor: CORES.card,
-    borderRadius: 15,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
-    padding: 13,
-    gap: 3,
-    marginBottom: 6,
+    padding: 15,
+    gap: 4,
+    marginBottom: 8,
   },
   action: {
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
-    padding: 13,
-    borderRadius: 14,
+    padding: 15,
+    borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
   },
   actionText: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 13,
+    fontSize: 14,
     flex: 1,
   },
   leg: {
     borderTopWidth: 1,
     borderTopColor: CORES.cardBorda,
-    marginTop: 10,
-    paddingTop: 10,
-    gap: 4,
+    marginTop: 12,
+    paddingTop: 12,
+    gap: 5,
   },
   error: {
-    marginHorizontal: 14,
-    marginTop: 8,
-    padding: 11,
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 13,
     backgroundColor: "#4b202a",
     borderRadius: 12,
   },
@@ -2179,105 +2373,105 @@ const s = StyleSheet.create({
     backgroundColor: CORES.cardDestaque,
     borderWidth: 1,
     borderColor: CORES.ciano,
-    borderRadius: 18,
-    padding: 15,
+    borderRadius: 22,
+    padding: 18,
     elevation: 15,
   },
   timeGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: 8,
-    marginVertical: 12,
+    gap: 10,
+    marginVertical: 14,
   },
   input: {
     backgroundColor: CORES.fundo,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
-    padding: 10,
+    padding: 12,
     color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: 16,
     marginTop: 4,
   },
   primary: {
     backgroundColor: CORES.ciano,
-    borderRadius: 11,
-    minHeight: 42,
+    borderRadius: 12,
+    minHeight: 46,
     alignItems: "center",
     justifyContent: "center",
   },
   primaryText: {
     color: CORES.cianoEscuro,
     fontFamily: "Inter_700Bold",
-    fontSize: 13,
+    fontSize: 14,
   },
   modalBackdrop: {
     flex: 1,
     justifyContent: "center",
-    padding: 18,
+    padding: 20,
     backgroundColor: "rgba(0,0,0,0.72)",
   },
   monthSheet: {
     backgroundColor: CORES.card,
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
-    padding: 16,
+    padding: 20,
   },
   monthSheetTitle: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 18,
     fontFamily: "Inter_700Bold",
   },
   monthGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    marginTop: 12,
+    marginTop: 16,
   },
   weekdayLabel: {
     width: `${100 / 7}%`,
     color: CORES.muted,
     textAlign: "center",
-    fontSize: 9.5,
+    fontSize: 10,
     fontFamily: "Inter_600SemiBold",
-    paddingBottom: 6,
+    paddingBottom: 8,
   },
   monthCell: {
     width: `${100 / 7}%`,
-    height: 38,
+    height: 42,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 12,
   },
   monthCellText: {
     color: "#FFFFFF",
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
   monthCellDot: {
-    width: 3.5,
-    height: 3.5,
+    width: 4,
+    height: 4,
     borderRadius: 2,
     backgroundColor: CORES.ciano,
     position: "absolute",
-    bottom: 3,
+    bottom: 4,
   },
   selectedDay: {
     backgroundColor: CORES.ciano,
   },
   calendarArrow: {
-    padding: 8,
-    borderRadius: 10,
+    padding: 10,
+    borderRadius: 12,
     backgroundColor: CORES.pillBg,
   },
   clearMonthDate: {
     alignItems: "center",
-    paddingTop: 12,
+    paddingTop: 16,
   },
   clearDateText: {
     color: CORES.ciano,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_600SemiBold",
   },
 });
