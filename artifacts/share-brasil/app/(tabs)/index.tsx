@@ -1249,8 +1249,8 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: 16,
+    marginBottom: 16,
   },
   avatarWrap: {
     borderRadius: 24,

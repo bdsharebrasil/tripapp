@@ -353,7 +353,7 @@ export function PainelMeteorologia({
           </View>
         )}
       </ScrollView>
-      <View style={s.tituloLinha}>
+      <View style={[s.tituloLinha, s.tituloPainel]}>
         <Text style={s.titulo}>Painel {dados?.loc || "SBMT"}</Text>
         <View style={s.acoesBoletim}>
           <Toque
@@ -455,8 +455,15 @@ const s = StyleSheet.create({
     overflow: "hidden",
   },
   resumo: {
-    paddingTop: 12,
+    alignItems: "flex-start",
+    paddingTop: 25,
+    paddingRight: 0,
     paddingBottom: 8,
+    paddingLeft: 24,
+    marginLeft: -17,
+    marginRight: -17,
+    marginTop: -11,
+    marginBottom: -11,
     justifyContent: "center",
   },
   efeitos: { ...StyleSheet.absoluteFill, overflow: "hidden" },
@@ -509,6 +516,12 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: 10,
+  },
+  tituloPainel: {
+    marginTop: 8,
+    marginBottom: 8,
+    paddingTop: 2,
+    paddingBottom: 2,
   },
   titulo: { color: "#F6F8FC", fontFamily: "Inter_700Bold", fontSize: 16 },
   previsoes: { gap: 8, paddingRight: 2 },
