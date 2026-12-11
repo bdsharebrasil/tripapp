@@ -308,9 +308,9 @@ export function PainelMeteorologia({
 }) {
   const [boletimAberto, setBoletimAberto] = useState<"METAR" | "TAF" | null>(null);
   const m = lerMetar(dados?.metar);
-  const previsao = previsaoDiaria?.length
+  const previsao: PrevisaoDia[] = previsaoDiaria?.length
     ? previsaoDiaria
-    : lerPrevisaoDiaria(dados?.taf);
+    : lerPrevisaoDiaria(dados?.taf).map((item) => ({ ...item, hoje: false }));
   const vento =
     m.vento ??
     (dados?.wind?.speed_kt != null
@@ -334,7 +334,7 @@ export function PainelMeteorologia({
         contentContainerStyle={s.previsoes}
       >
         {previsao.map((item) => {
-          const hoje = item.dia === String(new Date().getUTCDate()).padStart(2, "0");
+          const hoje = item.hoje;
           return (
             <View key={item.dia} style={[s.previsao, hoje && s.agora]}>
               <Text style={[s.previsaoTempo, hoje && s.previsaoTempoAgora]}>
