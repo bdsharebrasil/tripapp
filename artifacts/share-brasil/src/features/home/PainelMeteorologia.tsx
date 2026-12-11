@@ -3,6 +3,8 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  Image,
+  ImageSourcePropType,
   Modal,
   Pressable,
   ScrollView,
@@ -25,6 +27,8 @@ import { WeatherIcon } from "@/src/components/WeatherIcon";
 import { lerMetar, lerPrevisaoDiaria } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
 import type { PrevisaoDia } from "./previsaoDiaria";
+
+const QNH_IMAGEM = require("@/assets/images/qnh-velocimetro.webp");
 
 export function FundoMeteorologia() {
   return (
@@ -260,13 +264,15 @@ export function ResumoMeteorologia({
 
 function Instrumento({
   icone,
+  imagem,
   cor,
   valor,
   unidade,
   legenda,
   angulo,
 }: {
-  icone: Icone;
+  icone?: Icone;
+  imagem?: ImageSourcePropType;
   cor: string;
   valor: string;
   unidade?: string;
@@ -284,7 +290,11 @@ function Instrumento({
                 : { transform: [{ rotate: angulo + "deg" }] }
             }
           >
-            <Icon name={icone} size={22} color={cor} />
+            {imagem ? (
+              <Image source={imagem} style={s.imagemInstrumento} />
+            ) : (
+              icone && <Icon name={icone} size={22} color={cor} />
+            )}
           </View>
           <Text numberOfLines={1} adjustsFontSizeToFit style={s.valor}>
             {valor}
@@ -401,7 +411,7 @@ export function PainelMeteorologia({
           legenda="VISIBILIDADE"
         />
         <Instrumento
-          icone="activity"
+          imagem={QNH_IMAGEM}
           cor="#C5B3FF"
           valor={qnh ?? "—"}
           unidade="hPa"
@@ -605,6 +615,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#253147",
   },
+  imagemInstrumento: { width: 30, height: 30 },
   mostrador: {
     flex: 1,
     borderRadius: 999,
