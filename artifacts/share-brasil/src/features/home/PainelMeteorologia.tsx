@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Modal,
   Pressable,
   ScrollView,
@@ -10,7 +12,14 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, {
+  Circle,
+  Defs,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
 import { Icon, Toque, type Icone } from "@/src/components/ui";
 import { lerMetar, lerPrevisaoDiaria } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
@@ -69,6 +78,141 @@ export function FundoMeteorologia() {
   );
 }
 
+const LIMITE_SOL_C = 25;
+
+const GOTAS = Array.from({ length: 14 }, (_, i) => ({
+  posicao: `${(i * 37) % 100}%`,
+  duracao: 900 + ((i * 131) % 600),
+  atraso: (i * 173) % 1200,
+}));
+
+function usarLoop(duracao: number, atraso = 0) {
+  const progresso = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animacao = Animated.loop(
+      Animated.timing(progresso, {
+        toValue: 1,
+        duration: duracao,
+        delay: atraso,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+    animacao.start();
+    return () => animacao.stop();
+  }, [progresso, duracao, atraso]);
+  return progresso;
+}
+
+function Gota({
+  posicao,
+  duracao,
+  atraso,
+}: {
+  posicao: string;
+  duracao: number;
+  atraso: number;
+}) {
+  const progresso = usarLoop(duracao, atraso);
+  return (
+    <Animated.View
+      style={[
+        s.gota,
+        {
+          left: posicao,
+          opacity: progresso.interpolate({
+            inputRange: [0, 0.1, 0.9, 1],
+            outputRange: [0, 0.6, 0.6, 0],
+          }),
+          transform: [
+            {
+              translateY: progresso.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-20, 200],
+              }),
+            },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
+function EfeitoSol() {
+  const pulso = usarLoop(4000);
+  return (
+    <Animated.View
+      style={[
+        s.sol,
+        {
+          opacity: pulso.interpolate({
+            inputRange: [0, 0.5, 1],
+            outputRange: [0.6, 1, 0.6],
+          }),
+        },
+      ]}
+    >
+      <Svg width={200} height={200}>
+        <Defs>
+          <RadialGradient id="solGlow" cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor="#FCE8A6" stopOpacity={0.55} />
+            <Stop offset="1" stopColor="#FCE8A6" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={100} cy={100} r={100} fill="url(#solGlow)" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+function Aviao({ largura }: { largura: number }) {
+  const progresso = usarLoop(12000);
+  return (
+    <Animated.View
+      style={[
+        s.aviao,
+        {
+          transform: [
+            {
+              translateX: progresso.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-40, largura + 40],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      <Icon name="airplane" size={16} color="#FFFFFF" />
+    </Animated.View>
+  );
+}
+
+function EfeitoClima({
+  temperatura,
+  largura,
+}: {
+  temperatura: number | null;
+  largura: number;
+}) {
+  if (temperatura == null) return null;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={s.efeitos}
+    >
+      {temperatura >= LIMITE_SOL_C ? (
+        <EfeitoSol />
+      ) : (
+        GOTAS.map((gota) => <Gota key={gota.posicao} {...gota} />)
+      )}
+      <Aviao largura={largura} />
+    </View>
+  );
+}
+
 export function ResumoMeteorologia({
   dados,
   carregando,
@@ -81,6 +225,7 @@ export function ResumoMeteorologia({
   const temperatura = m.temperatura ?? dados?.temperature_c ?? null;
   return (
     <View style={s.resumo}>
+      <EfeitoClima temperatura={temperatura} largura={width} />
       <View style={s.linha}>
         <Icon name="map" size={16} color="#D8E7F7" />
         <Text style={s.local}>São Paulo · {dados?.loc || "SBMT"}</Text>
@@ -314,6 +459,17 @@ const s = StyleSheet.create({
     paddingBottom: 8,
     justifyContent: "center",
   },
+  efeitos: { ...StyleSheet.absoluteFill, overflow: "hidden" },
+  sol: { position: "absolute", top: -60, right: -60 },
+  gota: {
+    position: "absolute",
+    top: 0,
+    width: 1.5,
+    height: 14,
+    borderRadius: 1,
+    backgroundColor: "#BFDDF5",
+  },
+  aviao: { position: "absolute", top: 18, left: 0, opacity: 0.8 },
   linha: { flexDirection: "row", alignItems: "center", gap: 5 },
   local: { fontFamily: "Inter_500Medium", fontSize: 12, color: "#D8E7F7" },
   temperaturaLinha: {
