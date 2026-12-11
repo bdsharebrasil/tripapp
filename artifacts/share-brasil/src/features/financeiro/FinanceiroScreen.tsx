@@ -27,8 +27,8 @@ import {
   agruparPorCompetencia,
   deFolha,
   deReembolso,
+  Comprovante,
   mesDaCompetencia,
-  mimeDoCaminho,
   moedaCentavos,
   nomeCompetencia,
 } from "./modelo";
@@ -55,55 +55,79 @@ const TIPO_CONFIG = {
 
 function FinancialCard({ item, colors }: { item: Recebimento; colors: ReturnType<typeof useColors> }) {
   const cfg = TIPO_CONFIG[item.origem];
-  const abrirComprovante = async () => {
-    if (!item.comprovanteUrl) return;
+  const [anexosAbertos, setAnexosAbertos] = useState(false);
+  const comprovantes = item.comprovantes;
+  const abrirComprovante = async (comprovante: Comprovante) => {
     try {
-      await abrirArquivoPrivado(item.comprovanteUrl, "Comprovante de pagamento", mimeDoCaminho(item.comprovanteUrl));
+      await abrirArquivoPrivado(comprovante.caminho, comprovante.nome, comprovante.mime);
     } catch (e) {
       Alert.alert("Arquivo indisponível", e instanceof Error ? e.message : "Não foi possível abrir.");
     }
   };
+  const acaoComprovante = () => {
+    if (comprovantes.length === 1) void abrirComprovante(comprovantes[0]);
+    else setAnexosAbertos((aberto) => !aberto);
+  };
   return (
-    <View style={[fStyles.card, { backgroundColor: colors.card }]}>
-      <View style={[fStyles.icon, { backgroundColor: cfg.bg }]}>
-        <Feather name={cfg.icon} size={18} color={cfg.color} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[fStyles.desc, { color: colors.foreground }]} numberOfLines={1}>{item.titulo}</Text>
-        <Text style={[fStyles.date, { color: colors.mutedForeground }]}>{item.detalhe} · {formatDate(item.data)}</Text>
-      </View>
-      <View style={{ alignItems: "flex-end" }}>
-        <Text style={[fStyles.valor, { color: item.situacao === "previsto" ? colors.gold : item.situacao === "cancelado" ? colors.mutedForeground : colors.success }]}>
-          {moedaCentavos(item.valorCentavos)}
-        </Text>
-        <View style={[fStyles.badge, { backgroundColor: item.situacao === "previsto" ? "#FEF9C3" : item.situacao === "cancelado" ? colors.muted : "#DCFCE7" }]}>
-          <Text style={[fStyles.badgeText, { color: item.situacao === "previsto" ? "#CA8A04" : item.situacao === "cancelado" ? colors.mutedForeground : "#16A34A" }]}>
-            {item.situacao === "previsto" ? "Previsto" : item.situacao === "cancelado" ? "Cancelado" : "Recebido"}
-          </Text>
+    <View style={fStyles.item}>
+      <View style={[fStyles.card, { backgroundColor: colors.card }]}>
+        <View style={[fStyles.icon, { backgroundColor: cfg.bg }]}>
+          <Feather name={cfg.icon} size={18} color={cfg.color} />
         </View>
-        {!!item.comprovanteUrl && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Ver comprovante de ${item.titulo}`}
-            onPress={() => void abrirComprovante()}
-            style={fStyles.verComprovante}
-          >
-            <Feather name="eye" size={16} color={colors.primary} />
-          </Pressable>
-        )}
+        <View style={{ flex: 1 }}>
+          <Text style={[fStyles.desc, { color: colors.foreground }]} numberOfLines={1}>{item.titulo}</Text>
+          <Text style={[fStyles.date, { color: colors.mutedForeground }]}>{item.detalhe} · {formatDate(item.data)}</Text>
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text style={[fStyles.valor, { color: item.situacao === "previsto" ? colors.gold : item.situacao === "cancelado" ? colors.mutedForeground : colors.success }]}>
+            {moedaCentavos(item.valorCentavos)}
+          </Text>
+          <View style={[fStyles.badge, { backgroundColor: item.situacao === "previsto" ? "#FEF9C3" : item.situacao === "cancelado" ? colors.muted : "#DCFCE7" }]}>
+            <Text style={[fStyles.badgeText, { color: item.situacao === "previsto" ? "#CA8A04" : item.situacao === "cancelado" ? colors.mutedForeground : "#16A34A" }]}>
+              {item.situacao === "previsto" ? "Previsto" : item.situacao === "cancelado" ? "Cancelado" : "Recebido"}
+            </Text>
+          </View>
+          {!!comprovantes.length && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={comprovantes.length > 1 ? `Ver comprovantes de ${item.titulo}` : `Ver comprovante de ${item.titulo}`}
+              accessibilityState={{ expanded: anexosAbertos }}
+              onPress={acaoComprovante}
+              style={fStyles.verComprovante}
+            >
+              <Feather name="eye" size={16} color={colors.primary} />
+            </Pressable>
+          )}
+        </View>
       </View>
+      {anexosAbertos && (
+        <View style={[fStyles.anexos, { backgroundColor: colors.card }]}>
+          {comprovantes.map((comprovante) => (
+            <Pressable
+              key={comprovante.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver ${comprovante.nome}`}
+              onPress={() => void abrirComprovante(comprovante)}
+              style={fStyles.anexo}
+            >
+              <Text style={[fStyles.anexoNome, { color: colors.foreground }]} numberOfLines={1}>{comprovante.nome}</Text>
+              <Feather name="eye" size={16} color={colors.primary} />
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
 const fStyles = StyleSheet.create({
+  item: { marginBottom: 10 },
   card: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     borderRadius: 14,
     padding: 14,
-    marginBottom: 10,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
@@ -117,6 +141,9 @@ const fStyles = StyleSheet.create({
   badge: { borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 },
   badgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
   verComprovante: { marginTop: 8, padding: 4 },
+  anexos: { marginTop: 6, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 4 },
+  anexo: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  anexoNome: { flex: 1, fontSize: 13, fontFamily: "Inter_500Medium" },
 });
 
 export default function FinanceiroScreen() {
