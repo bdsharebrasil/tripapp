@@ -882,31 +882,6 @@ export default function HomeScreen() {
                 </Toque>
               ))}
           </ScrollView>
-          {dashboardLivre && (
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel="Planejar um voo"
-              onPress={() => router.push("/(tabs)/plano-voo")}
-              style={s.planejarVooCard}
-            >
-              <LinearGradient
-                colors={["#30B1C2", "#337FC8"]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.planejarKicker}>PLANEJAMENTO</Text>
-                <Text style={s.planejarTitulo}>Planejar um voo</Text>
-                <Text style={s.planejarApoio}>
-                  Rota, AISWEB, METAR/TAF e combustível
-                </Text>
-              </View>
-              <View style={s.planejarSeta}>
-                <Icon name="arrow-right" size={25} color="#286BB2" />
-              </View>
-            </Toque>
-          )}
 
           <View style={[s.secaoLinha, dashboardLivre && s.oculto]}>
             <View style={s.secaoTituloLinha}>
@@ -1834,45 +1809,6 @@ const s = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 9,
     lineHeight: 13,
-  },
-  planejarVooCard: {
-    marginTop: 24,
-    minHeight: 114,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 20,
-    borderRadius: 26,
-    overflow: "hidden",
-    backgroundColor: "#337FC8",
-  },
-  planejarKicker: {
-    color: "#D4F2FB",
-    fontFamily: "Inter_700Bold",
-    fontSize: 10,
-    letterSpacing: 1.7,
-    marginBottom: 3,
-  },
-  planejarTitulo: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 24,
-    letterSpacing: -0.6,
-  },
-  planejarApoio: {
-    color: "#E3F5FF",
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  planejarSeta: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
   },
   configAtalhos: {
     flexDirection: "row",

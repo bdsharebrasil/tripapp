@@ -95,7 +95,7 @@ export function ResumoMeteorologia({
               numberOfLines={1}
               style={[
                 s.temperatura,
-                { fontSize: Math.min(92, Math.max(58, width * 0.24)) },
+                { fontSize: Math.min(64, Math.max(44, width * 0.16)) },
               ]}
             >
               {temperatura ?? "—"}
