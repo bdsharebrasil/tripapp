@@ -21,6 +21,7 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 import { Icon, Toque, type Icone } from "@/src/components/ui";
+import { WeatherIcon } from "@/src/components/WeatherIcon";
 import { lerMetar, lerPrevisaoDiaria } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
 
@@ -334,11 +335,7 @@ export function PainelMeteorologia({
               <Text style={[s.previsaoTempo, hoje && s.previsaoTempoAgora]}>
                 {hoje ? "Hoje" : `Dia ${item.dia}`}
               </Text>
-              <Icon
-                name={item.icone}
-                color={hoje ? "#FFFFFF" : "#CFDAEA"}
-                size={24}
-              />
+              <WeatherIcon codigo={item.codigo} size={28} />
               <Text style={s.previsaoValor}>
                 {item.temperatura == null ? "—" : item.temperatura + "°"}
               </Text>
