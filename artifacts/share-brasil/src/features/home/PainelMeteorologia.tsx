@@ -182,15 +182,24 @@ export function PainelMeteorologia({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.previsoes}
       >
-        {previsao.map((item) => (
-          <View key={item.dia} style={s.previsao}>
-            <Text style={s.previsaoTempo}>Dia {item.dia}</Text>
-            <Icon name={item.icone} color="#CFDAEA" size={20} />
-            <Text style={s.previsaoValor}>
-              {item.temperatura == null ? "—" : item.temperatura + "°"}
-            </Text>
-          </View>
-        ))}
+        {previsao.map((item) => {
+          const hoje = item.dia === String(new Date().getUTCDate()).padStart(2, "0");
+          return (
+            <View key={item.dia} style={[s.previsao, hoje && s.agora]}>
+              <Text style={[s.previsaoTempo, hoje && s.previsaoTempoAgora]}>
+                {hoje ? "Hoje" : `Dia ${item.dia}`}
+              </Text>
+              <Icon
+                name={item.icone}
+                color={hoje ? "#FFFFFF" : "#CFDAEA"}
+                size={24}
+              />
+              <Text style={s.previsaoValor}>
+                {item.temperatura == null ? "—" : item.temperatura + "°"}
+              </Text>
+            </View>
+          );
+        })}
         {!previsao.length && (
           <View style={[s.previsao, { width: 138 }]}>
             <Text style={s.periodo}>
@@ -346,29 +355,31 @@ const s = StyleSheet.create({
     gap: 10,
   },
   titulo: { color: "#F6F8FC", fontFamily: "Inter_700Bold", fontSize: 16 },
-  previsoes: { gap: 7, paddingRight: 2 },
+  previsoes: { gap: 8, paddingRight: 2 },
   previsao: {
-    width: 92,
-    minHeight: 78,
-    padding: 8,
+    width: 74,
+    minHeight: 96,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 4,
-    borderRadius: 15,
-    backgroundColor: "#121C2B",
+    gap: 6,
+    borderRadius: 16,
+    backgroundColor: "#0F1826",
     borderWidth: 1,
-    borderColor: "#243044",
+    borderColor: "#2A3850",
   },
-  agora: { width: 58, backgroundColor: "#337FC4", borderColor: "#337FC4" },
+  agora: { backgroundColor: "#337FC4", borderColor: "#5AA0E0" },
   previsaoTempo: {
     color: "#C4D4E8",
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: "Inter_500Medium",
     textAlign: "center",
   },
+  previsaoTempoAgora: { color: "#FFFFFF", fontFamily: "Inter_700Bold" },
   previsaoValor: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: "Inter_700Bold",
   },
   previsaoCondicao: {
