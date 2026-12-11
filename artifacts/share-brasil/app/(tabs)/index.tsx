@@ -463,10 +463,6 @@ export default function HomeScreen() {
 
   const p = perfil?.perfil;
   const nome = p?.nome_exibicao || p?.nome_completo || "Comandante";
-  const primeiroNome =
-    p?.nome_exibicao?.split(" ")[0] ||
-    p?.nome_completo?.split(" ")[0] ||
-    "tripulante";
 
   const hojeIso = hoje();
   const fimSemana = isoLocal(new Date(Date.now() + 7 * 86400000));
@@ -657,9 +653,6 @@ export default function HomeScreen() {
                   <Avatar nome={nome} disponivel={!!p?.foto_url} tamanho={42} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.perfilCargo} numberOfLines={1}>
-                    {perfil?.tripulante?.tipo_licenca || "Tripulante"}
-                  </Text>
                   <Text style={s.perfilNome} numberOfLines={1}>
                     {nome}
                   </Text>
@@ -684,32 +677,6 @@ export default function HomeScreen() {
                 </Toque>
               </View>
             </View>
-
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel={`Alterar local atual: ${localHome.nome}`}
-              onPress={() => {
-                setIcaoLocal(localHome.codigo);
-                setErroLocal("");
-                setLocalConfigVisivel(true);
-              }}
-              style={s.localHome}
-            >
-              <View style={s.localHomeIcone}>
-                <Icon name="map" size={18} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.localHomeRotulo}>
-                  {localHome.origem === "gps"
-                    ? "LOCAL ATUAL"
-                    : "LOCAL CONFIGURADO"}
-                </Text>
-                <Text style={s.localHomeNome} numberOfLines={1}>
-                  {localHome.nome} · {localHome.codigo}
-                </Text>
-              </View>
-              <Icon name="edit-3" size={18} color="#DDEEFF" />
-            </Toque>
           </View>
 
           {!dashboardLivre && (
@@ -742,34 +709,6 @@ export default function HomeScreen() {
 
           <>
             <ResumoMeteorologia dados={clima} carregando={carregandoClima} />
-            {dashboardLivre && (
-              <View style={s.statusHoje}>
-                <View
-                  style={[
-                    s.statusIcone,
-                    !!error && { backgroundColor: "rgba(251,191,36,0.15)" },
-                  ]}
-                >
-                  <Icon
-                    name={error ? "alert-circle" : "check-circle"}
-                    size={25}
-                    color={error ? "#FBC44C" : "#6EE7B7"}
-                  />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.statusTitulo}>
-                    {error
-                      ? "Dados incompletos"
-                      : `Tudo em dia, ${primeiroNome}.`}
-                  </Text>
-                  <Text style={s.statusApoio}>
-                    {error
-                      ? "Atualize para confirmar seus voos e pendências."
-                      : "Sem voos ou relatórios pendentes encontrados."}
-                  </Text>
-                </View>
-              </View>
-            )}
             <PainelMeteorologia dados={clima} carregando={carregandoClima} />
           </>
 
@@ -1714,8 +1653,10 @@ const s = StyleSheet.create({
     fontSize: 13,
   },
   grade: {
+    flexGrow: 1,
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 13,
     paddingRight: 4,
     paddingBottom: 5,

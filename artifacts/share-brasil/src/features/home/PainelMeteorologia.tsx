@@ -107,13 +107,6 @@ export function ResumoMeteorologia({
       <Text style={s.condicao}>
         {dados?.metar ? m.condicao.texto : "Meteorologia indisponível"}
       </Text>
-      <Text style={s.sub}>
-        {m.observado
-          ? "METAR · dia " + m.observado
-          : carregando
-            ? "Consultando boletim..."
-            : "Aguardando boletim do aeródromo"}
-      </Text>
     </View>
   );
 }
@@ -183,7 +176,6 @@ export function PainelMeteorologia({
     <View style={s.painel}>
       <View style={s.tituloLinha}>
         <Text style={s.titulo}>Próximos dias</Text>
-        <Text style={s.sub}>TAF · UTC</Text>
       </View>
       <ScrollView
         horizontal
