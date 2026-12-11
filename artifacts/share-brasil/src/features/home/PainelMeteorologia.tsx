@@ -1,7 +1,7 @@
 import React from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { Icon, type Icone } from "@/src/components/ui";
 import { lerMetar, lerTaf } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
