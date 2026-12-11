@@ -2,7 +2,7 @@
  * Não determina autorização VFR/VMC nem converte TAF em previsão horária.
  */
 export function lerMetar(raw?: string) {
-  const texto = (raw || "").toUpperCase().split(/\bRMK\b/)[0];
+  const texto = (raw || "").toUpperCase().replace(/=/g, "").split(/\b(?:RMK|BECMG|TEMPO|NOSIG)\b/)[0];
   const tokens = texto.trim().split(/\s+/);
   const hora = tokens.find(t => /^\d{6}Z$/.test(t));
   const grupoVento = tokens.find(t => /^(?:\d{3}|VRB)\d{2,3}(?:G\d{2,3})?KT$/.test(t));
@@ -22,7 +22,7 @@ export function lerMetar(raw?: string) {
   };
 }
 export function condicaoBoletim(raw: string): { texto: string; icone: "sun" | "cloud" | "wind" | "activity" | "droplet" } {
-  const t = raw.toUpperCase().split(/\bRMK\b/)[0].split(/\s+/);
+  const t = raw.toUpperCase().replace(/=/g, "").split(/\bRMK\b/)[0].split(/\s+/);
   if (t.some(x => /^(?:[-+]|VC)?TS[A-Z]*$/.test(x))) return { texto: "Trovoadas", icone: "activity" };
   if (t.some(x => /^(?:[-+]|VC)?(?:SH)?(?:RA|DZ)[A-Z]*$/.test(x))) return { texto: "Chuva", icone: "droplet" };
   if (t.some(x => /^(?:BR|FG|HZ|FZFG)$/.test(x))) return { texto: "Visibilidade reduzida", icone: "wind" };
@@ -36,7 +36,9 @@ export function condicaoBoletim(raw: string): { texto: string; icone: "sun" | "c
 export function lerTaf(raw?: string) {
   if (!raw) return [];
   const texto = raw.toUpperCase().replace(/[\r\n]+/g," ").trim();
-  const grupos = texto.split(/\s+(?=(?:FM\d{6}|BECMG\s+\d{4}\/\d{4}|TEMPO\s+\d{4}\/\d{4}|PROB\d{2}\s+(?:TEMPO\s+)?\d{4}\/\d{4})\b)/g);
+  const marcadores = [...texto.matchAll(/\s+(FM\d{6}|(?:BECMG|TEMPO)\s+\d{4}\/\d{4}|PROB\d{2}\s+(?:TEMPO\s+)?\d{4}\/\d{4})\b/g)];
+  const cortes = [0, ...marcadores.map(m => m.index!), texto.length];
+  const grupos = cortes.slice(0,-1).map((inicio,i) => texto.slice(inicio,cortes[i+1]).trim());
   return grupos.flatMap((grupo, i) => {
     const janela = grupo.match(/\b(\d{2})(\d{2})\/(\d{2})(\d{2})\b/);
     const fm = grupo.match(/\bFM(\d{2})(\d{2})(\d{2})\b/);
