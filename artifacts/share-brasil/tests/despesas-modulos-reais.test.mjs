@@ -66,7 +66,10 @@ test("Formulário de despesa permite salvar e continuar e visualizar comprovante
   assert.match(sources.despesas, /calendarCells\.map/);
   assert.match(sources.despesas, /placeholder="DD\/MM"/);
   assert.match(sources.despesas, /<ExpenseSwipeRow/);
-  assert.match(sources.despesas, /onPress=\{\(\) => deleteExpense\(sheetIndex\)\}/);
+  assert.match(
+    sources.despesas,
+    /accessibilityLabel="Excluir despesa"\s+disabled=\{!!busy\}\s+onDelete=\{\(\) => deleteExpense\(sheetIndex\)\}/,
+  );
 });
 
 test("Voo atual exibe apenas escala aberta e histórico pesquisa relatórios", () => {

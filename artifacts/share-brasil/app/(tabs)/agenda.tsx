@@ -9,7 +9,7 @@ import React, {
 import {
   ActivityIndicator,
   Alert,
-  Image,
+  ImageBackground,
   Modal,
   ScrollView,
   StyleSheet,
@@ -107,17 +107,17 @@ type Detail = {
 };
 
 const CORES = {
-  fundo: "#0B0F22",
-  card: "#141A32",
-  cardBorda: "#222A46",
-  pillBg: "#161D36",
-  amarelo: "#F5CE3E",
-  amareloTexto: "#10152B",
-  amareloSuave: "rgba(245, 206, 62, 0.14)",
-  amareloBorda: "rgba(245, 206, 62, 0.42)",
+  fundo: "#06152D",
+  card: "#0D2A4C",
+  cardBorda: "rgba(125, 190, 255, 0.18)",
+  pillBg: "#102C4D",
+  amarelo: "#35D6FF",
+  amareloTexto: "#062345",
+  amareloSuave: "rgba(53, 214, 255, 0.13)",
+  amareloBorda: "rgba(53, 214, 255, 0.36)",
   verde: "#34D399",
   verdeSuave: "rgba(52, 211, 153, 0.14)",
-  azul: tema.azul,
+  azul: "#168EFF",
   muted: "#8E96B0",
   textoSecundario: "#B6BED4",
 };
@@ -169,21 +169,6 @@ const formatDateEmphasis = (v?: string) => {
 };
 
 const aircraftImageOf = (voo: Flight) => obterImagemAeronave(voo);
-
-const timeUntilFlight = (voo: Flight) => {
-  const hora = hhmm(voo.horario_previsto_agendamento);
-  const data = String(voo.data_agendada || "").slice(0, 10);
-  if (!hora || !data) return null;
-
-  const remainingMinutes = Math.round(
-    (new Date(`${data}T${hora}:00`).getTime() - Date.now()) / 60_000,
-  );
-  if (!Number.isFinite(remainingMinutes) || remainingMinutes <= 0) return null;
-  if (remainingMinutes < 60) return `${remainingMinutes}MIN`;
-  return `${Math.floor(remainingMinutes / 60)}H${String(
-    remainingMinutes % 60,
-  ).padStart(2, "0")}MIN`;
-};
 
 const dateKey = (d: Date) =>
   [
@@ -277,16 +262,6 @@ const flightDurationMinutes = (voo: Flight) => {
   return decimalHours ? Math.round(Number(decimalHours[1]) * 60) : 0;
 };
 
-const formatDuration = (voo: Flight) => {
-  const minutes = flightDurationMinutes(voo);
-  if (minutes > 0) {
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    return `${h}h ${String(m).padStart(2, "0")}m`;
-  }
-  return voo.duracao || voo.tempo_voo || "—";
-};
-
 const normalizeStatus = (status?: string) =>
   String(status || "")
     .normalize("NFD")
@@ -366,142 +341,57 @@ function getStatusBadge(status?: string) {
 function CardVooItem({
   voo,
   onPress,
-  onOpenPreparation,
   isNextFlight = false,
-  imagemAeronave,
 }: {
   voo: Flight;
   onPress?: () => void;
-  onOpenPreparation?: () => void;
   isNextFlight?: boolean;
-  imagemAeronave?: string | null;
 }) {
   const badge = getStatusBadge(voo.status);
   const horaZ = hhmm(voo.horario_previsto_agendamento);
-  const status = normalizeStatus(voo.status);
-  const isActive = [
-    "EM_SOLO",
-    "EM_ROTA",
-    "EM_VOO",
-    "ACIONADO",
-    "DECOLADO",
-    "POUSADO",
-  ].includes(status);
-  const countdown = timeUntilFlight(voo);
-  const imagem = imagemAeronave?.trim() || obterImagemAeronave(voo);
-
   const content = (
-    <View style={s.flightCard}>
-      <View style={s.flightCardCover}>
-        <FotoAeronave
-          uri={imagem}
-          style={s.flightCardCoverImage}
-          accessibilityLabel={`Foto da aeronave ${voo.matricula_registro || ""}`}
-        />
-        <View style={s.flightCardCoverShade}>
-          <Text numberOfLines={1} style={s.flightCardCoverTitle}>
-            {voo.numero_voo || "Voo programado"}
+    <View style={[s.scheduledFlightCard, isNextFlight && s.scheduledFlightNext]}>
+      <View style={s.scheduledFlightIcon}>
+        <Icon name="airplane" size={20} color="#BDEEFF" />
+      </View>
+      <View style={s.scheduledFlightDivider} />
+      <View style={s.scheduledFlightInfo}>
+        <Text numberOfLines={1} style={s.scheduledFlightRoute}>
+          {horaZ ? `${horaZ} — ` : ""}{voo.origem || "----"} → {voo.destino || "----"}
+        </Text>
+        <View style={s.scheduledFlightMeta}>
+          <Text numberOfLines={1} style={s.scheduledFlightRegistration}>
+            {voo.matricula_registro || voo.modelo || voo.numero_voo || "Aeronave"}
           </Text>
-          <Text numberOfLines={1} style={s.flightCardCoverRegistration}>
-            {voo.matricula_registro || voo.modelo || "Aeronave"}
-          </Text>
+          <View style={s.scheduledFlightDot} />
+          <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
+            <Icon
+              name={isNextFlight ? "clock" : "check-circle"}
+              size={12}
+              color={badge.color}
+            />
+            <Text style={[s.statusBadgeText, { color: badge.color }]}>
+              {isNextFlight ? "Próximo" : badge.label}
+            </Text>
+          </View>
         </View>
       </View>
-      <View style={s.flightCardContent}>
-        <View style={s.cardTopRow}>
-          <View style={{ flex: 1 }}>
-            {(isNextFlight || isActive) && (
-              <Text style={s.kicker}>
-                {isActive
-                  ? "EM OPERAÇÃO"
-                  : countdown
-                    ? `PRÓXIMO VOO · EM ${countdown}`
-                    : "PRÓXIMO VOO"}
-              </Text>
-            )}
-            <Text style={s.dateLabel}>DATA DO VOO</Text>
-            <Text style={s.dateValue}>
-              {formatDateEmphasis(voo.data_agendada)}
-            </Text>
-          </View>
-          <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
-            <Text style={[s.statusBadgeText, { color: badge.color }]}>
-              {badge.label}
-            </Text>
-          </View>
-        </View>
-
-        <Text numberOfLines={1} style={s.aircraftText}>
-          {voo.matricula_registro || voo.numero_voo || "Aeronave não informada"}
-        </Text>
-
-        <View style={s.routeRow}>
-          <View style={s.airportCol}>
-            <Text style={s.icaoCode}>{voo.origem || "----"}</Text>
-            <Text numberOfLines={1} style={s.cityText}>
-              {voo.origem_cidade || "Origem"}
-            </Text>
-            <Text style={s.airportTime}>{horaZ ? `${horaZ} LT` : "—"}</Text>
-          </View>
-
-          <View style={s.routeCenter}>
-            <View style={s.routeLineWrap}>
-              <View style={s.routeDot} />
-              <View style={s.dashedLine} />
-              <Icon name="airplane" size={18} color={CORES.azul} />
-              <View style={s.dashedLine} />
-              <View style={s.routeDot} />
-            </View>
-            <Text style={s.routeMeta}>{formatDuration(voo)}</Text>
-          </View>
-
-          <View style={[s.airportCol, { alignItems: "flex-end" }]}>
-            <Text style={s.icaoCode}>{voo.destino || "----"}</Text>
-            <Text numberOfLines={1} style={s.cityText}>
-              {voo.destino_cidade || "Destino"}
-            </Text>
-          </View>
-        </View>
-
-        <View style={s.flightMetaRow}>
-          <View style={s.flightMetaCard}>
-            <Text style={s.footerLabel}>SOLICITAÇÃO</Text>
-            <Text numberOfLines={1} style={s.footerValue}>
-              {voo.solicitacao_id || "—"}
-            </Text>
-          </View>
-          <View style={s.flightMetaCard}>
-            <Text style={s.footerLabel}>PAX</Text>
-            <Text style={s.footerValue}>{voo.numero_passageiros ?? "—"}</Text>
-          </View>
-        </View>
+      <View style={s.scheduledFlightArrow}>
+        <Icon name="chevron-right" size={18} color="#0A3158" />
       </View>
     </View>
   );
 
   if (!onPress) return content;
   return (
-    <View style={s.flightCardGroup}>
-      <Toque
-        accessibilityRole="button"
-        accessibilityLabel={`Detalhes do voo ${voo.numero_voo || voo.origem || ""}`}
-        onPress={onPress}
-      >
-        {content}
-      </Toque>
-      {onOpenPreparation && (
-        <Toque
-          accessibilityRole="button"
-          accessibilityLabel={`Abrir voo ${voo.numero_voo || voo.origem || ""}`}
-          haptico="selecao"
-          onPress={onOpenPreparation}
-          style={s.openFlightAction}
-        >
-          <Text style={s.openFlightText}>Abrir voo</Text>
-          <Icon name="arrow-right" size={16} color={CORES.amareloTexto} />
-        </Toque>
-      )}
-    </View>
+    <Toque
+      accessibilityRole="button"
+      accessibilityLabel={`Detalhes do voo ${voo.numero_voo || voo.origem || ""}`}
+      onPress={onPress}
+      style={s.flightRowTouch}
+    >
+      {content}
+    </Toque>
   );
 }
 
@@ -598,7 +488,7 @@ export default function AgendaScreen() {
   }));
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(() => today());
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(today().slice(0, 7));
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -853,6 +743,34 @@ export default function AgendaScreen() {
             !isClosedStatus(flight.status),
         )?.id;
 
+  const upcomingFlights = flights
+    .filter(
+      (flight) =>
+        String(flight.data_agendada || "").slice(0, 10) >= today() &&
+        !isClosedStatus(flight.status),
+    )
+    .sort((a, b) =>
+      `${a.data_agendada || ""} ${hhmm(a.horario_previsto_agendamento)}`.localeCompare(
+        `${b.data_agendada || ""} ${hhmm(b.horario_previsto_agendamento)}`,
+      ),
+    );
+  const nextFlight = upcomingFlights[0];
+  const resumoDia = selectedDate || today();
+  const voosDoDia = flights
+    .filter((flight) => flight.data_agendada?.slice(0, 10) === resumoDia)
+    .sort((a, b) =>
+      hhmm(a.horario_previsto_agendamento).localeCompare(
+        hhmm(b.horario_previsto_agendamento),
+      ),
+    );
+  const minutosDoDia = voosDoDia.reduce(
+    (total, flight) => total + flightDurationMinutes(flight),
+    0,
+  );
+  const horasDoDia =
+    minutosDoDia > 0
+      ? `${Math.floor(minutosDoDia / 60)}h${minutosDoDia % 60 ? ` ${minutosDoDia % 60}m` : ""}`
+      : "—";
   const monthDate = new Date(`${calendarMonth}-01T12:00:00`);
   const monthDayCount = new Date(
     monthDate.getFullYear(),
@@ -869,12 +787,12 @@ export default function AgendaScreen() {
     ),
   ];
   const dateAnchor = new Date(`${selectedDate || today()}T12:00:00`);
-  const calendarDays = Array.from({ length: 7 }, (_, index) =>
+  const calendarDays = Array.from({ length: 5 }, (_, index) =>
     dateKey(
       new Date(
         dateAnchor.getFullYear(),
         dateAnchor.getMonth(),
-        dateAnchor.getDate() + index - 3,
+        dateAnchor.getDate() + index - 2,
         12,
       ),
     ),
@@ -915,98 +833,46 @@ export default function AgendaScreen() {
           acao={() => void openFlight(detail.voo.id, true)}
         />
       ) : (
-        <View style={s.header}>
-          <View>
-            <Text style={s.headerTitle}>Agenda de Voo</Text>
+        <ImageBackground
+          source={require("../../assets/images/ceu-asa.jpg")}
+          resizeMode="cover"
+          imageStyle={s.heroImage}
+          style={s.heroHeader}
+        >
+          <View style={s.heroShade}>
+            <View style={s.header}>
+              <View>
+                <Text style={s.headerEyebrow}>MEUS VOOS</Text>
+                <Text style={s.headerTitle}>AGENDA DE VOOS</Text>
+              </View>
+              <View style={s.headerActions}>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel="Criar agendamento"
+                  onPress={() => router.push("/criar-agendamento")}
+                  style={s.circleBtn}
+                >
+                  <Icon name="plus" size={20} color="#FFFFFF" />
+                </Toque>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel="Buscar voos"
+                  onPress={() => setSearchOpen((open) => !open)}
+                  style={[
+                    s.circleBtn,
+                    searchOpen && { borderColor: CORES.amarelo },
+                  ]}
+                >
+                  <Icon
+                    name="search"
+                    size={19}
+                    color={searchOpen ? CORES.amarelo : "#FFFFFF"}
+                  />
+                </Toque>
+              </View>
+            </View>
           </View>
-          <View style={s.headerActions}>
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel="Criar agendamento"
-              onPress={() => {
-                router.push("/criar-agendamento");
-              }}
-              style={s.circleBtn}
-            >
-              <Icon name="plus" size={21} color="#FFFFFF" />
-            </Toque>
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel="Buscar voos"
-              onPress={() => setSearchOpen((open) => !open)}
-              style={[
-                s.circleBtn,
-                searchOpen && { borderColor: CORES.amarelo },
-              ]}
-            >
-              <Icon
-                name="search"
-                size={20}
-                color={searchOpen ? CORES.amarelo : "#FFFFFF"}
-              />
-            </Toque>
-          </View>
-        </View>
-      )}
-
-      {!detail && (
-        <View style={s.calendarStrip}>
-          <Toque
-            accessibilityRole="button"
-            accessibilityLabel="Escolher mês"
-            haptico={false}
-            onPress={() => {
-              setCalendarMonth((selectedDate || today()).slice(0, 7));
-              setMonthPickerOpen(true);
-            }}
-            style={s.monthHeading}
-          >
-            <Text style={s.monthTitle}>
-              {dateAnchor.toLocaleDateString("pt-BR", {
-                month: "long",
-                year: "numeric",
-              })}
-            </Text>
-            <Icon name="chevron-down" size={16} color={CORES.muted} />
-          </Toque>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.dayPills}
-          >
-            {calendarDays.map((date) => (
-              <DiaAgenda
-                key={date}
-                data={date}
-                selecionado={selectedDate === date}
-                temVoo={flights.some(
-                  (flight) => flight.data_agendada?.slice(0, 10) === date,
-                )}
-                onPress={() => {
-                  setSelectedDate(date);
-                  setCalendarMonth(date.slice(0, 7));
-                }}
-              />
-            ))}
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel="Mostrar todos os dias"
-              haptico="selecao"
-              onPress={() => {
-                setSelectedDate(null);
-              }}
-              style={[
-                s.dayPill,
-                s.allDaysPill,
-                !selectedDate && s.dayPillSelected,
-              ]}
-            >
-              <Text style={[s.allDaysText, !selectedDate && s.dayTextSelected]}>
-                Todos
-              </Text>
-            </Toque>
-          </ScrollView>
-        </View>
+        </ImageBackground>
       )}
 
       {error ? (
@@ -1021,11 +887,7 @@ export default function AgendaScreen() {
         <ActivityIndicator style={{ marginTop: 40 }} color={CORES.amarelo} />
       ) : (
         <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            paddingTop: 6,
-            paddingBottom: 165,
-          }}
+          contentContainerStyle={s.pageContent}
           showsVerticalScrollIndicator={false}
         >
           {!detail ? (
@@ -1041,24 +903,222 @@ export default function AgendaScreen() {
                 />
               )}
 
-              <View style={s.metrics}>
-                <View style={s.metricCard}>
-                  <Text style={s.metricValue}>{horasMesFormatada}</Text>
-                  <Text style={s.metricLabel}>Horas no mês</Text>
+              <View style={s.summaryCard}>
+                <View style={s.summaryIcon}>
+                  <Icon name="airplane" size={23} color="#0877D8" />
                 </View>
-
-                <View style={s.metricCard}>
-                  <Text style={s.metricValue}>{flights.length}</Text>
-                  <Text style={s.metricLabel}>Voos</Text>
+                <Text style={s.summaryTitle}>Resumo do dia</Text>
+                <Text style={s.summarySubtitle}>
+                  Agenda operacional · {formatDateFull(resumoDia)}
+                </Text>
+                <View style={s.summaryRoute}>
+                  <Icon name="map" size={22} color="#168EFF" />
+                  {voosDoDia.length ? (
+                    <>
+                      <View style={s.summaryAirport}>
+                        <Text style={s.summaryAirportCode}>
+                          {voosDoDia[0].origem || "----"}
+                        </Text>
+                        <Text numberOfLines={1} style={s.summaryAirportCity}>
+                          {voosDoDia[0].origem_cidade || "Origem"}
+                        </Text>
+                      </View>
+                      <Icon name="arrow-right" size={23} color="#168EFF" />
+                      <View style={[s.summaryAirport, { alignItems: "flex-end" }]}>
+                        <Text style={s.summaryAirportCode}>
+                          {voosDoDia[0].destino || "----"}
+                        </Text>
+                        <Text numberOfLines={1} style={s.summaryAirportCity}>
+                          {voosDoDia[0].destino_cidade || "Destino"}
+                        </Text>
+                      </View>
+                    </>
+                  ) : (
+                    <Text style={s.summaryNoFlight}>
+                      Nenhum voo programado para esta data
+                    </Text>
+                  )}
                 </View>
-
-                <View style={[s.metricCard, s.metricCardPending]}>
-                  <Text style={[s.metricValue, { color: CORES.amarelo }]}>
-                    {pendentesCount}
-                  </Text>
-                  <Text style={s.metricLabel}>Pendentes</Text>
+                <View style={s.summaryDivider} />
+                <View style={s.summaryStats}>
+                  <View style={s.summaryStat}>
+                    <Icon name="calendar" size={22} color="#168EFF" />
+                    <Text style={s.summaryStatValue}>{voosDoDia.length}</Text>
+                    <Text style={s.summaryStatLabel}>VOOS PROGRAMADOS</Text>
+                  </View>
+                  <View style={s.summaryStatDivider} />
+                  <View style={s.summaryStat}>
+                    <Icon name="clock" size={22} color="#168EFF" />
+                    <Text style={s.summaryStatValue}>{horasDoDia}</Text>
+                    <Text style={s.summaryStatLabel}>HORAS PROGRAMADAS</Text>
+                  </View>
                 </View>
               </View>
+
+              <Text style={s.sectionHeading}>ATIVIDADES</Text>
+              <View style={s.activitiesRow}>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel={`Próximos voos: ${upcomingFlights.length}`}
+                  onPress={() => {
+                    setFilter("todos");
+                    const nextDate = nextFlight?.data_agendada?.slice(0, 10);
+                    setSelectedDate(nextDate || null);
+                    if (nextDate) setCalendarMonth(nextDate.slice(0, 7));
+                  }}
+                  style={[s.activityCard, s.activityCardPrimary]}
+                >
+                  <Icon name="airplane" size={20} color="#168EFF" />
+                  <Text style={s.activityTitlePrimary}>Próximos voos</Text>
+                  <Text style={s.activityValuePrimary}>{upcomingFlights.length}</Text>
+                  <Text style={s.activityCaptionPrimary}>VER AGENDA</Text>
+                </Toque>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel={`Voos a aprovar: ${pendentesCount}`}
+                  onPress={() => {
+                    setFilter("aprovar");
+                    setSelectedDate(null);
+                  }}
+                  style={s.activityCard}
+                >
+                  <Icon name="users" size={20} color="#57DDF8" />
+                  <Text style={s.activityTitle}>A aprovar</Text>
+                  <Text style={s.activityValue}>{pendentesCount}</Text>
+                  <Text style={s.activityCaption}>PENDÊNCIAS</Text>
+                </Toque>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel={`Horas no mês: ${horasMesFormatada}`}
+                  onPress={() => {
+                    setFilter("todos");
+                    setSelectedDate(null);
+                  }}
+                  style={s.activityCard}
+                >
+                  <Icon name="clock" size={20} color="#57DDF8" />
+                  <Text style={s.activityTitle}>Horas no mês</Text>
+                  <Text style={s.activityValue}>{horasMesFormatada}</Text>
+                  <Text style={s.activityCaption}>VER VOOS</Text>
+                </Toque>
+              </View>
+
+              <View style={s.datePickerCard}>
+                <Text style={s.datePickerTitle}>Selecionar data</Text>
+                <Text style={s.datePickerSubtitle}>
+                  Escolha o dia para ver a programação de voos
+                </Text>
+                <View style={s.monthNavigation}>
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Mês anterior"
+                    onPress={() => {
+                      const anchor = selectedDate || today();
+                      const current = new Date(`${anchor}T12:00:00`);
+                      const target = new Date(
+                        current.getFullYear(),
+                        current.getMonth() - 1,
+                        1,
+                        12,
+                      );
+                      const day = Math.min(
+                        current.getDate(),
+                        new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate(),
+                      );
+                      const date = dateKey(
+                        new Date(target.getFullYear(), target.getMonth(), day, 12),
+                      );
+                      setSelectedDate(date);
+                      setCalendarMonth(date.slice(0, 7));
+                    }}
+                    style={s.monthArrow}
+                  >
+                    <Icon name="chevron-left" size={20} color="#FFFFFF" />
+                  </Toque>
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Abrir calendário mensal"
+                    onPress={() => {
+                      setCalendarMonth((selectedDate || today()).slice(0, 7));
+                      setMonthPickerOpen(true);
+                    }}
+                    style={s.monthHeading}
+                  >
+                    <Text style={s.monthTitle}>
+                      {dateAnchor.toLocaleDateString("pt-BR", {
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </Text>
+                    <Icon name="chevron-down" size={15} color="#FFFFFF" />
+                  </Toque>
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Próximo mês"
+                    onPress={() => {
+                      const anchor = selectedDate || today();
+                      const current = new Date(`${anchor}T12:00:00`);
+                      const target = new Date(
+                        current.getFullYear(),
+                        current.getMonth() + 1,
+                        1,
+                        12,
+                      );
+                      const day = Math.min(
+                        current.getDate(),
+                        new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate(),
+                      );
+                      const date = dateKey(
+                        new Date(target.getFullYear(), target.getMonth(), day, 12),
+                      );
+                      setSelectedDate(date);
+                      setCalendarMonth(date.slice(0, 7));
+                    }}
+                    style={s.monthArrow}
+                  >
+                    <Icon name="chevron-right" size={20} color="#FFFFFF" />
+                  </Toque>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={s.dayPills}
+                >
+                  {calendarDays.map((date) => (
+                    <DiaAgenda
+                      key={date}
+                      data={date}
+                      selecionado={selectedDate === date}
+                      temVoo={flights.some(
+                        (flight) => flight.data_agendada?.slice(0, 10) === date,
+                      )}
+                      onPress={() => {
+                        setSelectedDate(date);
+                        setCalendarMonth(date.slice(0, 7));
+                      }}
+                    />
+                  ))}
+                </ScrollView>
+                <Toque
+                  accessibilityRole="button"
+                  accessibilityLabel="Mostrar voos de todas as datas"
+                  onPress={() => setSelectedDate(null)}
+                  style={s.showAllDates}
+                >
+                  <Text style={s.showAllDatesText}>
+                    {selectedDate ? "Ver todos os voos" : "Todas as datas selecionadas"}
+                  </Text>
+                </Toque>
+              </View>
+
+              <View style={s.scheduleHeading}>
+                <View style={s.scheduleDot} />
+                <Text style={s.scheduleTitle}>VOOS PROGRAMADOS</Text>
+                <View style={s.scheduleDot} />
+              </View>
+              <Text style={s.scheduleDate}>
+                {selectedDate ? formatDateFull(selectedDate) : "Todas as datas"}
+              </Text>
 
               <ScrollView
                 horizontal
@@ -1108,20 +1168,6 @@ export default function AgendaScreen() {
                 </View>
               </ScrollView>
 
-              {selectedDate ? (
-                <View style={s.activeDateBanner}>
-                  <Text style={s.activeDateText}>
-                    Data selecionada: {formatDateFull(selectedDate)}
-                  </Text>
-                  <Toque
-                    accessibilityRole="button"
-                    onPress={() => setSelectedDate(null)}
-                  >
-                    <Text style={s.clearDateText}>Limpar</Text>
-                  </Toque>
-                </View>
-              ) : null}
-
               {visible.length ? (
                 <Animated.View
                   key={`${filter}-${selectedDate || "all"}`}
@@ -1132,14 +1178,7 @@ export default function AgendaScreen() {
                       key={f.id}
                       voo={f}
                       onPress={() => void openFlight(f.id)}
-                      onOpenPreparation={() =>
-                        router.push({
-                          pathname: "/preparacao-voo",
-                          params: { id: f.id },
-                        })
-                      }
                       isNextFlight={f.id === nextFlightId}
-                      imagemAeronave={obterImagemAeronave(f)}
                     />
                   ))}
                 </Animated.View>
@@ -1180,6 +1219,7 @@ export default function AgendaScreen() {
                     pointerEvents="none"
                     style={[
                       s.filterIndicator,
+                      s.detailTabIndicator,
                       { width: detailTabSegmentWidth },
                       detailTabIndicatorStyle,
                     ]}
@@ -1199,6 +1239,7 @@ export default function AgendaScreen() {
                       <Text
                         style={[
                           s.filterSegmentText,
+                          s.detailTabText,
                           active && s.filterSegmentTextActive,
                         ]}
                       >
@@ -1582,15 +1623,247 @@ const s = StyleSheet.create({
     flex: 1,
     backgroundColor: CORES.fundo,
   },
-  header: {
-    paddingHorizontal: 18,
-    paddingTop: 10,
+  heroHeader: {
+    minHeight: 126,
+    backgroundColor: "#0B2A4B",
+  },
+  heroImage: { opacity: 0.88 },
+  heroShade: {
+    flex: 1,
+    minHeight: 126,
+    backgroundColor: "rgba(5,22,43,0.3)",
+    justifyContent: "flex-end",
+  },
+  pageContent: {
+    paddingHorizontal: 17,
+    paddingTop: 15,
+    paddingBottom: 154,
+  },
+  summaryCard: {
+    backgroundColor: CORES.card,
+    borderRadius: 20,
+    paddingHorizontal: 17,
+    paddingTop: 17,
     paddingBottom: 14,
+    borderWidth: 1,
+    borderColor: "#E4EDF5",
+    shadowColor: "#173A5C",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  summaryIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: "rgba(22,142,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 11,
+  },
+  summaryTitle: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+  },
+  summarySubtitle: {
+    color: CORES.textoSecundario,
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
+    marginTop: 4,
+  },
+  summaryRoute: {
+    minHeight: 66,
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  summaryAirport: { flex: 1, minWidth: 0 },
+  summaryAirportCode: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 19,
+  },
+  summaryAirportCity: {
+    color: CORES.textoSecundario,
+    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+    marginTop: 3,
+  },
+  summaryNoFlight: {
+    flex: 1,
+    color: CORES.textoSecundario,
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+  },
+  summaryDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#E6EEF5",
     marginTop: 9,
-    marginBottom: 9,
+    marginBottom: 13,
+  },
+  summaryStats: { flexDirection: "row", alignItems: "center" },
+  summaryStat: { flex: 1, alignItems: "center", gap: 3 },
+  summaryStatValue: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 17,
+  },
+  summaryStatLabel: {
+    color: CORES.textoSecundario,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 8,
+    letterSpacing: 0.35,
+    textAlign: "center",
+  },
+  summaryStatDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 44,
+    backgroundColor: "#E6EEF5",
+  },
+  sectionHeading: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 13,
+    letterSpacing: 1,
+    marginTop: 23,
+    marginBottom: 11,
+  },
+  activitiesRow: { flexDirection: "row", gap: 8 },
+  activityCard: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 128,
+    borderRadius: 17,
+    paddingHorizontal: 9,
+    paddingVertical: 12,
+    backgroundColor: "#10365D",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  activityCardPrimary: {
+    backgroundColor: "#123B63",
+    borderWidth: 1,
+    borderColor: "#E4EDF5",
+    shadowColor: "#173A5C",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 7,
+    elevation: 1,
+  },
+  activityTitle: {
+    color: "#D4E6F7",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    marginTop: 4,
+  },
+  activityTitlePrimary: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    marginTop: 4,
+  },
+  activityValue: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 20,
+  },
+  activityValuePrimary: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 20,
+  },
+  activityCaption: {
+    color: "#93B2CC",
+    fontFamily: "Inter_700Bold",
+    fontSize: 8,
+    letterSpacing: 0.5,
+  },
+  activityCaptionPrimary: {
+    color: "#57DDF8",
+    fontFamily: "Inter_700Bold",
+    fontSize: 8,
+    letterSpacing: 0.5,
+  },
+  datePickerCard: {
+    marginTop: 17,
+    paddingHorizontal: 14,
+    paddingTop: 15,
+    paddingBottom: 10,
+    borderRadius: 18,
+    backgroundColor: CORES.card,
+    borderWidth: 1,
+    borderColor: "#DCECF9",
+  },
+  datePickerTitle: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 15,
+  },
+  datePickerSubtitle: {
+    color: CORES.textoSecundario,
+    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+    marginTop: 3,
+  },
+  monthNavigation: {
+    marginTop: 9,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  monthArrow: {
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: CORES.pillBg,
+  },
+  showAllDates: { alignSelf: "center", paddingHorizontal: 10, paddingVertical: 5 },
+  showAllDatesText: {
+    color: "#57DDF8",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+  },
+  scheduleHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    marginTop: 23,
+    marginBottom: 3,
+  },
+  scheduleDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: "#168EFF" },
+  scheduleTitle: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 12,
+    letterSpacing: 1,
+  },
+  scheduleDate: {
+    color: CORES.textoSecundario,
+    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+    textAlign: "center",
+    marginBottom: 10,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 17,
+    paddingBottom: 19,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  headerEyebrow: {
+    color: "rgba(255,255,255,0.76)",
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1.4,
+    marginBottom: 4,
   },
   headerTitle: {
     color: "#FFFFFF",
@@ -1627,20 +1900,20 @@ const s = StyleSheet.create({
   },
   monthTitle: {
     color: "#FFFFFF",
-    fontSize: 18,
+    fontSize: 14,
     fontFamily: "Inter_700Bold",
     textTransform: "capitalize",
   },
   dayPills: {
     alignItems: "center",
     gap: 7,
-    paddingHorizontal: 20,
-    paddingVertical: 3,
+    paddingHorizontal: 1,
+    paddingVertical: 7,
   },
-  dayPillTouch: { width: 42 },
+  dayPillTouch: { width: 43 },
   dayPill: {
-    width: 42,
-    minHeight: 54,
+    width: 39,
+    minHeight: 56,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 6,
@@ -1650,8 +1923,8 @@ const s = StyleSheet.create({
     borderColor: CORES.cardBorda,
   },
   dayPillSelected: {
-    backgroundColor: "#4F83F7",
-    borderColor: "#4F83F7",
+    backgroundColor: "#168EFF",
+    borderColor: "#168EFF",
   },
   dayNumber: {
     color: "#FFFFFF",
@@ -1660,7 +1933,7 @@ const s = StyleSheet.create({
     fontFamily: "Inter_700Bold",
   },
   dayName: {
-    color: CORES.muted,
+    color: CORES.textoSecundario,
     fontSize: 9,
     lineHeight: 12,
     fontFamily: "Inter_500Medium",
@@ -1675,7 +1948,7 @@ const s = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: "transparent",
   },
-  dayDotVisible: { backgroundColor: CORES.amarelo },
+  dayDotVisible: { backgroundColor: "#168EFF" },
   dayDotSelected: { backgroundColor: "#FFFFFF" },
   allDaysPill: {
     width: 50,
@@ -1751,8 +2024,9 @@ const s = StyleSheet.create({
     top: 5,
     bottom: 5,
     borderRadius: 999,
-    backgroundColor: "#4F83F7",
+    backgroundColor: "#168EFF",
   },
+  detailTabIndicator: { backgroundColor: "#4F83F7" },
   filterSegment: {
     flex: 1,
     minWidth: 0,
@@ -1769,6 +2043,79 @@ const s = StyleSheet.create({
   filterSegmentTextActive: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
+  },
+  detailTabText: { color: CORES.textoSecundario },
+  scheduledFlightCard: {
+    minHeight: 78,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    marginBottom: 9,
+    borderRadius: 16,
+    backgroundColor: CORES.card,
+    borderWidth: 1,
+    borderColor: "#E3ECF4",
+    shadowColor: "#183A5A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  scheduledFlightNext: {
+    borderColor: CORES.azul,
+    backgroundColor: "#123B63",
+  },
+  scheduledFlightIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0F3E68",
+  },
+  scheduledFlightDivider: {
+    width: 1,
+    height: 39,
+    backgroundColor: CORES.cardBorda,
+  },
+  scheduledFlightInfo: { flex: 1, minWidth: 0 },
+  scheduledFlightRoute: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_700Bold",
+    fontSize: 13,
+  },
+  scheduledFlightMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 6,
+  },
+  scheduledFlightRegistration: {
+    flexShrink: 1,
+    color: CORES.textoSecundario,
+    fontFamily: "Inter_500Medium",
+    fontSize: 10,
+  },
+  scheduledFlightDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "#A7B7C6",
+  },
+  scheduledFlightArrow: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: CORES.pillBg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  flightRowTouch: {
+    width: "100%",
+    marginBottom: 0,
+    borderRadius: 16,
   },
   detailTabTrack: {
     minHeight: 50,

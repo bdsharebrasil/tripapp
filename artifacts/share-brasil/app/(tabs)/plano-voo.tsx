@@ -1,7 +1,7 @@
 import { useColors } from "@/hooks/useColors";
 import { Icon, Toque } from "@/src/components/ui";
 import { apiFetch } from "@/src/lib/api";
-import { avisar, confirmar } from "@/src/lib/confirmar";
+import { avisar } from "@/src/lib/confirmar";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -82,22 +82,17 @@ export default function PlanoVooScreen() {
     }
   };
 
-  const excluirPlano = (id: string) =>
-    confirmar(
-      "Excluir plano",
-      "Deseja remover este plano de voo?",
-      async () => {
-        try {
-          await apiFetch(`/api/interno/planos-voo/${encodeURIComponent(id)}`, {
-            method: "DELETE",
-          });
-          setPlanos((lista) => lista.filter((p) => p.id !== id));
-        } catch (e) {
-          avisar("Falha ao excluir", mensagemErro(e));
-        }
-      },
-      true,
-    );
+  const excluirPlano = async (id: string) => {
+    try {
+      await apiFetch(`/api/interno/planos-voo/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      setPlanos((lista) => lista.filter((p) => p.id !== id));
+    } catch (e) {
+      avisar("Falha ao excluir", mensagemErro(e));
+      throw e;
+    }
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

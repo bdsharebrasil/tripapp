@@ -15,7 +15,17 @@ new Function(
     target: ts.ScriptTarget.ES2022,
   }),
 )(module.exports, module);
-const { lerMetar, lerTaf } = module.exports;
+const { lerMetar, lerTaf, lerPrevisaoDiaria } = module.exports;
+test("consulta meteorológica pública não exige token de sessão", async () => {
+  const modelo = await readFile(
+    new URL("../src/features/plano-voo/modelo.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    modelo,
+    /`\/api\/v1\/weather\/\$\{encodeURIComponent\(icao\)\}`\s*,\s*\{\s*auth:\s*false\s*\}/,
+  );
+});
 test("METAR apresenta temperatura, vento, visibilidade e QNH publicados", () => {
   const m = lerMetar("METAR SBMT 101800Z 14008KT 9999 SCT025 24/17 Q1018=");
   assert.equal(m.temperatura, 24);
@@ -64,4 +74,16 @@ test("TAF usa períodos publicados e conserva PROB TEMPO", () => {
   assert.equal(p[1].texto, "Trovoadas");
   assert.equal(p[2].periodo, "Dia 11 · 02:00Z");
   assert.deepEqual(lerTaf(undefined), []);
+});
+test("previsão diária resume dia, temperatura TX e ícone sem detalhes extras", () => {
+  const dias = lerPrevisaoDiaria(
+    "TAF SBMT 111200Z 1112/1124 30010KT CAVOK TX30/1117Z TN22/1124Z",
+  );
+  assert.deepEqual(dias, [{ dia: "11", temperatura: 30, icone: "sun" }]);
+});
+test("previsão diária não inventa temperatura quando o TAF não publica TX/TN", () => {
+  assert.deepEqual(
+    lerPrevisaoDiaria("TAF SBMT 111200Z 1112/1124 30010KT CAVOK"),
+    [],
+  );
 });

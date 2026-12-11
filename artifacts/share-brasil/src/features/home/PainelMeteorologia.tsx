@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,8 +11,8 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
-import { Icon, type Icone } from "@/src/components/ui";
-import { lerMetar, lerTaf } from "./meteorologia";
+import { Icon, Toque, type Icone } from "@/src/components/ui";
+import { lerMetar, lerPrevisaoDiaria } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
 
 export function FundoMeteorologia() {
@@ -93,7 +95,7 @@ export function ResumoMeteorologia({
               numberOfLines={1}
               style={[
                 s.temperatura,
-                { fontSize: Math.min(120, Math.max(84, width * 0.3)) },
+                { fontSize: Math.min(92, Math.max(58, width * 0.24)) },
               ]}
             >
               {temperatura ?? "—"}
@@ -162,9 +164,9 @@ export function PainelMeteorologia({
   dados: Clima | null;
   carregando: boolean;
 }) {
+  const [boletimAberto, setBoletimAberto] = useState<"METAR" | "TAF" | null>(null);
   const m = lerMetar(dados?.metar);
-  const previsao = lerTaf(dados?.taf);
-  const temperatura = m.temperatura ?? dados?.temperature_c ?? null;
+  const previsao = lerPrevisaoDiaria(dados?.taf);
   const vento =
     m.vento ??
     (dados?.wind?.speed_kt != null
@@ -180,47 +182,50 @@ export function PainelMeteorologia({
   return (
     <View style={s.painel}>
       <View style={s.tituloLinha}>
-        <Text style={s.titulo}>Previsão TAF</Text>
-        <Text style={s.sub}>UTC</Text>
+        <Text style={s.titulo}>Próximos dias</Text>
+        <Text style={s.sub}>TAF · UTC</Text>
       </View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.previsoes}
       >
-        <View style={[s.previsao, s.agora]}>
-          <Text style={s.previsaoTempo}>Observado</Text>
-          <Icon name={m.condicao.icone} color="#FFE19A" size={25} />
-          <Text style={s.previsaoValor}>
-            {temperatura == null ? "—" : temperatura + "°"}
-          </Text>
-        </View>
-        {previsao.map((item, i) => (
-          <View key={i} style={s.previsao}>
-            <Text style={s.previsaoTempo}>{item.tipo}</Text>
-            <Icon
-              name={item.icone}
-              color={item.icone === "activity" ? "#FBC44C" : "#CFDAEA"}
-              size={24}
-            />
-            <Text style={s.previsaoCondicao}>{item.texto}</Text>
-            <Text style={s.periodo}>{item.periodo}</Text>
+        {previsao.map((item) => (
+          <View key={item.dia} style={s.previsao}>
+            <Text style={s.previsaoTempo}>Dia {item.dia}</Text>
+            <Icon name={item.icone} color="#CFDAEA" size={20} />
+            <Text style={s.previsaoValor}>
+              {item.temperatura == null ? "—" : item.temperatura + "°"}
+            </Text>
           </View>
         ))}
         {!previsao.length && (
-          <View style={[s.previsao, { width: 170 }]}>
-            <Text style={s.previsaoCondicao}>
-              {carregando ? "Consultando TAF" : "Sem previsão TAF disponível"}
+          <View style={[s.previsao, { width: 138 }]}>
+            <Text style={s.periodo}>
+              {carregando ? "Consultando TAF…" : "Sem temperatura publicada"}
             </Text>
           </View>
         )}
       </ScrollView>
       <View style={s.tituloLinha}>
         <Text style={s.titulo}>Painel {dados?.loc || "SBMT"}</Text>
-        <View style={s.fonte}>
-          <Text style={s.fonteTexto}>
-            {dados?.metar ? "METAR" : "SEM DADOS"}
-          </Text>
+        <View style={s.acoesBoletim}>
+          <Toque
+            accessibilityRole="button"
+            accessibilityLabel="Abrir mensagem METAR"
+            onPress={() => setBoletimAberto("METAR")}
+            style={s.acaoBoletim}
+          >
+            <Icon name="cloud" size={17} color="#8BD2E5" />
+          </Toque>
+          <Toque
+            accessibilityRole="button"
+            accessibilityLabel="Abrir mensagem TAF"
+            onPress={() => setBoletimAberto("TAF")}
+            style={s.acaoBoletim}
+          >
+            <Icon name="file-text" size={17} color="#8BD2E5" />
+          </Toque>
         </View>
       </View>
       <View style={s.instrumentos}>
@@ -255,22 +260,42 @@ export function PainelMeteorologia({
           legenda="QNH"
         />
       </View>
-      <View style={s.boletim}>
-        <Text style={s.boletimTitulo}>METAR</Text>
-        <Text selectable style={s.raw}>
-          {dados?.metar || "Boletim indisponível."}
-        </Text>
-        <View style={s.divisor} />
-        <Text style={s.boletimTitulo}>TAF</Text>
-        <Text selectable style={s.raw}>
-          {dados?.taf || "Boletim indisponível."}
-        </Text>
-        <View style={s.divisor} />
-        <Text style={s.nota}>
-          {m.observado ? "Observação UTC · dia " + m.observado + " · " : ""}
-          Consulte os boletins oficiais antes do voo.
-        </Text>
-      </View>
+      <Modal
+        transparent
+        animationType="fade"
+        visible={boletimAberto !== null}
+        onRequestClose={() => setBoletimAberto(null)}
+      >
+        <View style={s.modalFundo}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fechar boletim"
+            onPress={() => setBoletimAberto(null)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={s.modalBoletim}>
+            <View style={s.modalTopo}>
+              <Text style={s.titulo}>
+                {boletimAberto} · {dados?.loc || "SBMT"}
+              </Text>
+              <Toque
+                accessibilityRole="button"
+                accessibilityLabel="Fechar boletim"
+                onPress={() => setBoletimAberto(null)}
+                style={s.fecharBoletim}
+              >
+                <Icon name="x" size={19} color="#DCE5F0" />
+              </Toque>
+            </View>
+            <Text selectable style={s.raw}>
+              {boletimAberto === "METAR"
+                ? dados?.metar || "Boletim METAR indisponível."
+                : dados?.taf || "Boletim TAF indisponível."}
+            </Text>
+            <Text style={s.nota}>Confira o boletim oficial antes do voo.</Text>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -280,39 +305,38 @@ const s = StyleSheet.create({
     top: -12,
     left: 0,
     right: 0,
-    height: 465,
+    height: 420,
     overflow: "hidden",
   },
   resumo: {
-    paddingTop: 27,
-    paddingBottom: 30,
-    minHeight: 255,
+    paddingTop: 12,
+    paddingBottom: 8,
     justifyContent: "center",
   },
   linha: { flexDirection: "row", alignItems: "center", gap: 5 },
-  local: { fontFamily: "Inter_500Medium", fontSize: 14, color: "#D8E7F7" },
+  local: { fontFamily: "Inter_500Medium", fontSize: 12, color: "#D8E7F7" },
   temperaturaLinha: {
     flexDirection: "row",
     alignItems: "flex-start",
-    minHeight: 113,
-    marginTop: 1,
+    minHeight: 68,
+    marginTop: 0,
   },
   temperatura: {
     fontFamily: "Inter_400Regular",
     color: "#FFF",
-    letterSpacing: -7,
+    letterSpacing: -4,
     includeFontPadding: false,
   },
   unidade: {
     fontFamily: "Inter_400Regular",
-    fontSize: 35,
+    fontSize: 24,
     color: "#D9E6F0",
-    marginTop: 14,
+    marginTop: 9,
     marginLeft: 4,
   },
   condicao: {
     fontFamily: "Inter_700Bold",
-    fontSize: 24,
+    fontSize: 18,
     color: "#FFF",
     letterSpacing: -0.5,
   },
@@ -322,55 +346,55 @@ const s = StyleSheet.create({
     color: "#ABBBCF",
     marginTop: 4,
   },
-  painel: { gap: 16, marginTop: 30 },
+  painel: { gap: 10, marginTop: 14 },
   tituloLinha: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: 10,
   },
-  titulo: { color: "#F6F8FC", fontFamily: "Inter_700Bold", fontSize: 19 },
-  previsoes: { gap: 10, paddingRight: 2 },
+  titulo: { color: "#F6F8FC", fontFamily: "Inter_700Bold", fontSize: 16 },
+  previsoes: { gap: 7, paddingRight: 2 },
   previsao: {
-    width: 118,
-    minHeight: 113,
-    padding: 12,
+    width: 92,
+    minHeight: 78,
+    padding: 8,
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 6,
-    borderRadius: 20,
+    gap: 4,
+    borderRadius: 15,
     backgroundColor: "#121C2B",
     borderWidth: 1,
     borderColor: "#243044",
   },
-  agora: { width: 77, backgroundColor: "#337FC4", borderColor: "#337FC4" },
+  agora: { width: 58, backgroundColor: "#337FC4", borderColor: "#337FC4" },
   previsaoTempo: {
     color: "#C4D4E8",
-    fontSize: 12,
+    fontSize: 10,
     fontFamily: "Inter_500Medium",
     textAlign: "center",
   },
   previsaoValor: {
     color: "#FFFFFF",
-    fontSize: 19,
+    fontSize: 15,
     fontFamily: "Inter_700Bold",
   },
   previsaoCondicao: {
     color: "#E8F0FA",
-    fontSize: 12,
+    fontSize: 10,
     fontFamily: "Inter_600SemiBold",
     textAlign: "center",
   },
   periodo: {
     color: "#A0B0C4",
-    fontSize: 10,
+    fontSize: 9,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
   },
   fonte: {
     borderRadius: 30,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     backgroundColor: "#142A34",
     borderWidth: 1,
     borderColor: "#254D59",
@@ -378,20 +402,31 @@ const s = StyleSheet.create({
   fonteTexto: {
     color: "#8BD2E5",
     fontFamily: "Inter_600SemiBold",
-    fontSize: 11,
+    fontSize: 9,
+  },
+  acoesBoletim: { flexDirection: "row", alignItems: "center", gap: 6 },
+  acaoBoletim: {
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 17,
+    backgroundColor: "#142A34",
+    borderWidth: 1,
+    borderColor: "#254D59",
   },
   instrumentos: {
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 8,
   },
-  instrumento: { flex: 1, minWidth: 0, alignItems: "center", gap: 10 },
+  instrumento: { flex: 1, minWidth: 0, alignItems: "center", gap: 5 },
   aro: {
     width: "100%",
-    maxWidth: 105,
+    maxWidth: 82,
     aspectRatio: 1,
     borderRadius: 999,
-    padding: 6,
+    padding: 4,
     backgroundColor: "#172133",
     borderWidth: 1,
     borderColor: "#253147",
@@ -405,36 +440,36 @@ const s = StyleSheet.create({
     gap: 2,
     paddingHorizontal: 5,
   },
-  valor: { fontFamily: "Inter_700Bold", fontSize: 17, color: "#F6F8FC" },
+  valor: { fontFamily: "Inter_700Bold", fontSize: 14, color: "#F6F8FC" },
   unidadePequena: {
     fontFamily: "Inter_400Regular",
-    fontSize: 10,
+    fontSize: 9,
     color: "#A3B1C6",
   },
   legenda: {
     fontFamily: "Inter_500Medium",
-    fontSize: 10,
+    fontSize: 8,
     color: "#9AAEC4",
     textAlign: "center",
   },
   boletim: {
     backgroundColor: "#080D14",
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 14,
+    padding: 10,
     borderWidth: 1,
     borderColor: "#202833",
-    gap: 7,
+    gap: 5,
   },
   boletimTitulo: {
     fontFamily: "Inter_700Bold",
-    fontSize: 11,
+    fontSize: 9,
     letterSpacing: 1,
     color: "#86A4C5",
   },
   raw: {
     fontFamily: "Inter_500Medium",
-    fontSize: 12,
-    lineHeight: 19,
+    fontSize: 9,
+    lineHeight: 13,
     color: "#DCE5F0",
   },
   divisor: {
@@ -444,8 +479,39 @@ const s = StyleSheet.create({
   },
   nota: {
     fontFamily: "Inter_400Regular",
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 9,
+    lineHeight: 13,
     color: "#92A5BD",
+  },
+  modalFundo: {
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+    backgroundColor: "rgba(3, 8, 18, 0.76)",
+  },
+  modalBoletim: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: "#101A2B",
+    borderWidth: 1,
+    borderColor: "#31425A",
+  },
+  modalTopo: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+  },
+  fecharBoletim: {
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 17,
+    backgroundColor: "#1B2940",
   },
 });

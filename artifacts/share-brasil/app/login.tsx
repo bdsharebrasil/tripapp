@@ -29,6 +29,7 @@ import Animated, {
 
 import { signIn } from "@/src/lib/session";
 import { Icon, Toque } from "@/src/components/ui";
+import { InputSenhaNativa } from "@/src/components/InputSenhaNativa";
 
 const EMAIL_DOMAIN = "share-brasil.com";
 const C = {
@@ -270,7 +271,7 @@ export default function LoginScreen() {
                 size={20}
                 color={passFocused ? C.accent : "rgba(255,255,255,0.55)"}
               />
-              <TextInput
+              <InputSenhaNativa
                 ref={passwordRef}
                 value={password}
                 onChangeText={(value) => {
@@ -281,7 +282,6 @@ export default function LoginScreen() {
                 onBlur={() => setPassFocused(false)}
                 placeholder="••••••••"
                 placeholderTextColor="rgba(255,255,255,0.55)"
-                secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="current-password"
@@ -291,22 +291,10 @@ export default function LoginScreen() {
                 onSubmitEditing={() => void submit()}
                 accessibilityLabel="Senha"
                 style={styles.input}
+                visible={showPassword}
+                onVisibleChange={setShowPassword}
+                corIcone="rgba(255,255,255,0.7)"
               />
-              <Toque
-                onPress={() => setShowPassword((shown) => !shown)}
-                hitSlop={12}
-                disabled={submitting}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  showPassword ? "Ocultar senha" : "Mostrar senha"
-                }
-              >
-                <Icon
-                  name={showPassword ? "eye-off" : "eye"}
-                  size={21}
-                  color="rgba(255,255,255,0.7)"
-                />
-              </Toque>
             </View>
 
             <Toque

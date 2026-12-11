@@ -49,3 +49,38 @@ export function lerTaf(raw?: string) {
     return [{ periodo, tipo, ...condicao }];
   });
 }
+
+/** Resumo diário usa somente temperaturas TX/TN publicadas no TAF. */
+export function lerPrevisaoDiaria(raw?: string) {
+  if (!raw) return [];
+  const dias = new Map<string, { maxima: number[]; minima: number[] }>();
+  for (const grupo of raw.toUpperCase().matchAll(/T([XN])(M?\d{2})\/(\d{2})\d{2}Z/g)) {
+    const [, tipo, valor, dia] = grupo;
+    const item = dias.get(dia) ?? { maxima: [], minima: [] };
+    const temperatura = Number(valor.replace("M", "-"));
+    if (tipo === "X") item.maxima.push(temperatura);
+    else item.minima.push(temperatura);
+    dias.set(dia, item);
+  }
+  const ordemIcones = ["activity", "droplet", "wind", "cloud", "sun"] as const;
+  const previsoes = lerTaf(raw);
+  return [...dias.entries()].map(([dia, temperaturas]) => {
+    const condicoesDoDia = previsoes.filter((item) =>
+      item.periodo.includes(`Dia ${dia}`),
+    );
+    const condicao =
+      ordemIcones
+        .map((icone) => condicoesDoDia.find((item) => item.icone === icone))
+        .find(Boolean) ?? previsoes[0];
+    return {
+      dia,
+      temperatura:
+        temperaturas.maxima.length > 0
+          ? Math.max(...temperaturas.maxima)
+          : temperaturas.minima.length > 0
+            ? Math.min(...temperaturas.minima)
+            : null,
+      icone: condicao?.icone ?? condicaoBoletim(raw).icone,
+    };
+  });
+}

@@ -35,6 +35,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { ApiError, apiFetch, type ApiBinary } from "@/src/lib/api";
+import { DeleteButton } from "@/src/components/DeleteButton";
 import {
   Cabecalho,
   ErroConsulta,
@@ -479,7 +480,7 @@ function ExpenseSwipeRow({
 }: {
   children: React.ReactNode;
   disabled: boolean;
-  onDelete: () => void;
+  onDelete: () => void | Promise<void>;
 }) {
   const offset = useRef(new Animated.Value(0)).current;
   const startOffset = useRef(0);
@@ -524,18 +525,13 @@ function ExpenseSwipeRow({
   return (
     <View style={styles.swipeContainer}>
       {isRevealed && !disabled && (
-        <Toque
-          accessibilityRole="button"
-          accessibilityLabel="Excluir despesa"
-          onPress={() => {
-            reveal(false);
-            onDeleteRef.current();
-          }}
-          style={styles.swipeDelete}
-        >
-          <Icon name="trash-2" size={19} color="#fff" />
-          <Text style={styles.swipeDeleteText}>Excluir</Text>
-        </Toque>
+        <View style={styles.swipeDelete}>
+          <DeleteButton
+            accessibilityLabel="Excluir despesa"
+            onDelete={() => onDeleteRef.current()}
+            style={styles.swipeDeleteButton}
+          />
+        </View>
       )}
       <Animated.View
         {...responder.panHandlers}
@@ -1050,20 +1046,13 @@ export default function RelatorioViagemScreen() {
   const deleteExpense = (index: number) => {
     if (!editable || index < 0 || index >= items.length) return;
     const expense = items[index];
-    confirmar(
-      "Excluir despesa?",
-      "A remoção será aplicada ao salvar o relatório.",
-      () => {
-        setItems((previous) => previous.filter((item) => item.id !== expense.id));
-        setDirty(true);
-        if (expenseSheetId === expense.id) {
-          setExpenseSheetId(null);
-          setPendingAttachment(null);
-          setExpenseDateError("");
-        }
-      },
-      true,
-    );
+    setItems((previous) => previous.filter((item) => item.id !== expense.id));
+    setDirty(true);
+    if (expenseSheetId === expense.id) {
+      setExpenseSheetId(null);
+      setPendingAttachment(null);
+      setExpenseDateError("");
+    }
   };
   const save = async (silent = false): Promise<boolean> => {
     if (!selected || !editable || busy || savingRef.current) return false;
@@ -1254,30 +1243,25 @@ export default function RelatorioViagemScreen() {
       setBusy("");
     }
   };
-  const removeProof = (attachment: Attachment) => {
-    if (!selected || !editable || busy) return;
-    confirmar(
-      "Excluir comprovante?",
-      "Este arquivo será removido do relatório.",
-      async () => {
-        setBusy("delete");
-        try {
-          await apiFetch(
-            `${BASE}/${encodeURIComponent(reportId(selected))}/anexos-tripulante/${encodeURIComponent(attachment.id)}`,
-            { method: "DELETE" },
-          );
-          await load(true);
-        } catch (e) {
-          avisar(
-            "Erro",
-            e instanceof Error ? e.message : "Não foi possível excluir.",
-          );
-        } finally {
-          setBusy("");
-        }
-      },
-      true,
-    );
+  const removeProof = async (attachment: Attachment) => {
+    if (!selected || !editable || busy)
+      throw new Error("Aguarde a operação atual terminar.");
+    setBusy("delete");
+    try {
+      await apiFetch(
+        `${BASE}/${encodeURIComponent(reportId(selected))}/anexos-tripulante/${encodeURIComponent(attachment.id)}`,
+        { method: "DELETE" },
+      );
+      await load(true);
+    } catch (e) {
+      avisar(
+        "Erro",
+        e instanceof Error ? e.message : "Não foi possível excluir.",
+      );
+      throw e;
+    } finally {
+      setBusy("");
+    }
   };
   const viewProof = async (attachment: Attachment) => {
     if (!selected || busy) return;
@@ -2397,14 +2381,11 @@ export default function RelatorioViagemScreen() {
                       </Text>
                       <Text style={styles.muted}>Pronto para salvar</Text>
                     </View>
-                    <Toque
-                      accessibilityRole="button"
+                    <DeleteButton
                       accessibilityLabel="Remover comprovante selecionado"
-                      onPress={() => setPendingAttachment(null)}
-                      style={styles.proofIconButton}
-                    >
-                      <Icon name="x-circle" size={19} color={tema.perigo} />
-                    </Toque>
+                      disabled={!!busy}
+                      onDelete={() => setPendingAttachment(null)}
+                    />
                   </View>
                 )}
                 {sheetItem.anexos.map((attachment) => (
@@ -2431,14 +2412,11 @@ export default function RelatorioViagemScreen() {
                       <Text style={styles.muted}>Toque para visualizar</Text>
                     </Toque>
                     {editable && (
-                      <Toque
-                        accessibilityRole="button"
+                      <DeleteButton
                         accessibilityLabel="Excluir comprovante"
-                        onPress={() => removeProof(attachment)}
-                        style={styles.proofIconButton}
-                      >
-                        <Icon name="x-circle" size={19} color={tema.perigo} />
-                      </Toque>
+                        disabled={!!busy}
+                        onDelete={() => removeProof(attachment)}
+                      />
                     )}
                   </View>
                 ))}
@@ -2473,15 +2451,12 @@ export default function RelatorioViagemScreen() {
               </ScrollView>
               <View style={styles.sheetFooter}>
                 {editable && (
-                  <Toque
-                    accessibilityRole="button"
+                  <DeleteButton
                     accessibilityLabel="Excluir despesa"
-                    onPress={() => deleteExpense(sheetIndex)}
+                    disabled={!!busy}
+                    onDelete={() => deleteExpense(sheetIndex)}
                     style={styles.sheetDelete}
-                  >
-                    <Icon name="trash-2" size={18} color={tema.perigo} />
-                    <Text style={styles.sheetDeleteText}>Excluir</Text>
-                  </Toque>
+                  />
                 )}
                 {editable && sheetIsNew && (
                   <Toque
@@ -3052,13 +3027,6 @@ const styles = StyleSheet.create({
   },
   pendingProofInfo: { flex: 1, minWidth: 0 },
   proofFileName: { color: tema.texto, fontSize: 13, fontWeight: "600" },
-  proofIconButton: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-  },
   attachText: { color: tema.texto, fontSize: 12, fontWeight: "600" },
   sheetAddAnother: {
     flex: 1,
@@ -3202,15 +3170,12 @@ const styles = StyleSheet.create({
   sheetDelete: {
     minWidth: 88,
     height: 50,
-    flexDirection: "row",
-    gap: 7,
     borderRadius: 13,
     borderWidth: 1,
     borderColor: "#71363D",
     alignItems: "center",
     justifyContent: "center",
   },
-  sheetDeleteText: { color: tema.perigo, fontSize: 13, fontWeight: "700" },
   sheetDone: { flex: 1, minHeight: 50 },
   reportFooter: {
     marginTop: 16,
@@ -3789,7 +3754,10 @@ const styles = StyleSheet.create({
     gap: 5,
     backgroundColor: "#D93B45",
   },
-  swipeDeleteText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  swipeDeleteButton: {
+    backgroundColor: "#172338",
+    borderColor: "rgba(255,255,255,0.24)",
+  },
   expenseMain: {
     flex: 1,
     minWidth: 0,

@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { HorasVoo } from "@/src/components/HorasVoo";
 import { Avatar } from "@/src/components/Avatar";
+import { DeleteButton } from "@/src/components/DeleteButton";
 import {
   Etiqueta,
   ErroConsulta,
@@ -29,7 +30,7 @@ import {
 import { apiFetch } from "@/src/lib/api";
 import { signOut } from "@/src/lib/session";
 import { PerfilCompleto, situacaoValidade } from "@/src/lib/perfil";
-import { avisar, confirmar } from "@/src/lib/confirmar";
+import { avisar } from "@/src/lib/confirmar";
 import { anexarArquivo } from "@/src/lib/upload";
 import { abrirArquivoPrivado } from "@/src/lib/arquivo-privado";
 
@@ -317,30 +318,24 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
       setBusy("");
     }
   };
-  const removeDoc = (doc: Document) => {
-    if (busy) return;
-    confirmar(
-      "Excluir documento?",
-      "O arquivo será removido do seu perfil.",
-      async () => {
-        setBusy("delete");
-        try {
-          await apiFetch(
-            `/api/colaborador/documentos/${encodeURIComponent(doc.id)}`,
-            { method: "DELETE" },
-          );
-          await load(true);
-        } catch (e) {
-          avisar(
-            "Erro",
-            e instanceof Error ? e.message : "Não foi possível excluir.",
-          );
-        } finally {
-          setBusy("");
-        }
-      },
-      true,
-    );
+  const removeDoc = async (doc: Document) => {
+    if (busy) throw new Error("Aguarde a operação atual terminar.");
+    setBusy("delete");
+    try {
+      await apiFetch(
+        `/api/colaborador/documentos/${encodeURIComponent(doc.id)}`,
+        { method: "DELETE" },
+      );
+      await load(true);
+    } catch (e) {
+      avisar(
+        "Erro",
+        e instanceof Error ? e.message : "Não foi possível excluir.",
+      );
+      throw e;
+    } finally {
+      setBusy("");
+    }
   };
   const logout = async () => {
     if (busy) return;
@@ -927,9 +922,11 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                       {date(d.criado_em)}
                     </Text>
                   </Toque>
-                  <Toque onPress={() => removeDoc(d)}>
-                    <Icon name="trash-2" color="#ff9a9a" size={18} />
-                  </Toque>
+                  <DeleteButton
+                    accessibilityLabel={`Excluir documento ${d.nome_arquivo}`}
+                    disabled={!!busy}
+                    onDelete={() => removeDoc(d)}
+                  />
                 </View>
               ))}
             </>

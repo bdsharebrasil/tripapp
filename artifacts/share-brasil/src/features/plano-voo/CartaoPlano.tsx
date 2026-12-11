@@ -1,3 +1,4 @@
+import { DeleteButton } from "@/src/components/DeleteButton";
 import { Icon, Toque } from "@/src/components/ui";
 import { StyleSheet, Text, View } from "react-native";
 import { Cores, PlanoVoo, STATUS_CONFIG, formatarData } from "./modelo";
@@ -10,7 +11,7 @@ export function CartaoPlano({
 }: {
   plano: PlanoVoo;
   onAbrir: () => void;
-  onExcluir: () => void;
+  onExcluir: () => void | Promise<void>;
   colors: Cores;
 }) {
   const cfg = STATUS_CONFIG[plano.status];
@@ -91,14 +92,11 @@ export function CartaoPlano({
             Ver rota e meteorologia
           </Text>
         </View>
-        <Toque
-          accessibilityRole="button"
+        <DeleteButton
           accessibilityLabel="Excluir plano de voo"
-          style={[pStyles.deleteBtn, { backgroundColor: colors.muted }]}
-          onPress={onExcluir}
-        >
-          <Icon name="trash-2" size={13} color={colors.destructive} />
-        </Toque>
+          onDelete={onExcluir}
+          style={{ backgroundColor: colors.muted }}
+        />
       </View>
     </Toque>
   );
@@ -147,11 +145,4 @@ export const pStyles = StyleSheet.create({
   },
   tapHintRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   tapHint: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  deleteBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 });

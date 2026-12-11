@@ -29,20 +29,18 @@ const CORES = {
 };
 
 const ORDEM_ROTAS = [
-  "diario",
+  "agenda",
   "plano-voo",
   "index",
   "financeiro",
-  "manutencao",
   "perfil",
 ] as const;
 
 const itens: Record<string, { titulo: string; icone: Icone }> = {
   index: { titulo: "Início", icone: "home" },
-  diario: { titulo: "Diário", icone: "book-open" },
+  agenda: { titulo: "Meus voos", icone: "airplane" },
   "plano-voo": { titulo: "Plano", icone: "map" },
   financeiro: { titulo: "Financeiro", icone: "wallet" },
-  manutencao: { titulo: "CTM", icone: "tool" },
   perfil: { titulo: "Perfil", icone: "user" },
 };
 

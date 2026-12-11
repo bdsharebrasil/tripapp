@@ -963,6 +963,7 @@ export function normalizarAeronaveSolicitacao(
 export async function buscarClima(icao: string): Promise<Clima> {
   const resposta = await apiFetch<unknown>(
     `/api/v1/weather/${encodeURIComponent(icao)}`,
+    { auth: false },
   );
   let atual: unknown = resposta;
   for (let nivel = 0; nivel < 5; nivel += 1) {
