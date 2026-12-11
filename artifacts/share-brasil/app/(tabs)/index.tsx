@@ -19,6 +19,7 @@ import { apiFetch } from "@/src/lib/api";
 import { PerfilCompleto, hoje } from "@/src/lib/perfil";
 import { Avatar } from "@/src/components/Avatar";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
+import { PastaAtalho } from "@/src/components/PastaAtalho";
 import {
   ErroConsulta,
   Icon,
@@ -876,13 +877,19 @@ export default function HomeScreen() {
                   onPress={() => router.push(a.path)}
                   style={s.atalhoItem}
                 >
-                  <View style={s.atalhoTile}>
-                    <LinearGradient
-                      colors={["#FFFFFF35", a.corSuave, "#111A27"]}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <Icon name={a.icone} size={28} color="#F2F6FC" />
-                  </View>
+                  {a.id === "financeiro" ? (
+                    <View style={s.atalhoPasta}>
+                      <PastaAtalho />
+                    </View>
+                  ) : (
+                    <View style={s.atalhoTile}>
+                      <LinearGradient
+                        colors={["#FFFFFF35", a.corSuave, "#111A27"]}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <Icon name={a.icone} size={28} color="#F2F6FC" />
+                    </View>
+                  )}
 
                   <Text style={s.atalhoRotulo}>{a.rotulo}</Text>
                 </Toque>
@@ -1643,6 +1650,12 @@ const s = StyleSheet.create({
     paddingBottom: 5,
   },
   atalhoItem: { width: 82, alignItems: "center" },
+  atalhoPasta: {
+    width: 70,
+    height: 70,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   atalhoTile: {
     width: 70,
     height: 70,
