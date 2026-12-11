@@ -463,6 +463,9 @@ export default function HomeScreen() {
 
   const p = perfil?.perfil;
   const nome = p?.nome_exibicao || p?.nome_completo || "Comandante";
+  const hora = new Date().getHours();
+  const saudacao =
+    hora < 5 || hora >= 18 ? "Boa noite" : hora < 12 ? "Bom dia" : "Boa tarde";
 
   const hojeIso = hoje();
   const fimSemana = isoLocal(new Date(Date.now() + 7 * 86400000));
@@ -653,6 +656,9 @@ export default function HomeScreen() {
                   <Avatar nome={nome} disponivel={!!p?.foto_url} tamanho={42} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.perfilCargo} numberOfLines={1}>
+                    {saudacao}, Cmte
+                  </Text>
                   <Text style={s.perfilNome} numberOfLines={1}>
                     {nome}
                   </Text>
