@@ -2,7 +2,6 @@ import { useLocalSearchParams, useFocusEffect, useRouter } from "expo-router";
 import React, {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -34,6 +33,8 @@ import {
   Toque,
   type Icone,
 } from "@/src/components/ui";
+import { CardAgendamento, selecionarAgendamentos, ultimosVoosMes, vooEncerrado } from "@/src/components/CardAgendamento";
+import { PreparacaoChecklist } from "@/src/features/checklist/PreparacaoChecklist";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
 import { apiFetch } from "@/src/lib/api";
 import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
@@ -235,34 +236,6 @@ function DiaAgenda({
     </Toque>
   );
 }
-
-const flightDurationMinutes = (voo: Flight) => {
-  const minutes = Number(voo.duracao_minutos);
-  if (Number.isFinite(minutes) && minutes > 0) return Math.round(minutes);
-
-  const raw = voo.tempo_voo ?? voo.duracao;
-  if (typeof raw === "number") {
-    return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 60) : 0;
-  }
-  if (typeof raw !== "string") return 0;
-
-  const value = raw.trim().toLowerCase().replace(",", ".");
-  const clock = value.match(/^(\d+):([0-5]\d)(?::[0-5]\d)?$/);
-  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
-
-  const hoursAndMinutes = value.match(
-    /^(\d+(?:\.\d+)?)\s*h(?:oras?)?\s*(\d+)?\s*m?(?:in(?:utos?)?)?$/,
-  );
-  if (hoursAndMinutes) {
-    return (
-      Math.round(Number(hoursAndMinutes[1]) * 60) +
-      Number(hoursAndMinutes[2] || 0)
-    );
-  }
-
-  const decimalHours = value.match(/^(\d+(?:\.\d+)?)\s*(?:h|horas?)?$/);
-  return decimalHours ? Math.round(Number(decimalHours[1]) * 60) : 0;
-};
 
 const normalizeStatus = (status?: string) =>
   String(status || "")
@@ -496,7 +469,6 @@ export default function AgendaScreen() {
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(today().slice(0, 7));
   const [flights, setFlights] = useState<Flight[]>([]);
-  const [horasMesPerfil, setHorasMesPerfil] = useState<number | null>(null);
   const [selected, setSelected] = useState<Detail | null>(null);
   const listedSelectedFlight = selected
     ? flights.find((flight) => flight.id === selected.voo.id)
@@ -522,19 +494,8 @@ export default function AgendaScreen() {
     if (!loaded.current) setLoading(true);
     setError("");
     try {
-      const [result, perfil] = await Promise.all([
-        apiFetch<{ voos: Flight[] }>("/api/colaborador/meus-voos"),
-        apiFetch<{
-          horas_voo_minutos?: { mes?: number | null } | null;
-        }>("/api/colaborador/perfil").catch(() => null),
-      ]);
+      const result = await apiFetch<{ voos: Flight[] }>("/api/colaborador/meus-voos");
       setFlights(result.voos || []);
-      const minutosMes = perfil?.horas_voo_minutos?.mes;
-      setHorasMesPerfil(
-        typeof minutosMes === "number" && Number.isFinite(minutosMes)
-          ? Math.max(0, Math.round(minutosMes))
-          : null,
-      );
     } catch (e) {
       setError(
         e instanceof Error
@@ -681,29 +642,7 @@ export default function AgendaScreen() {
     </Toque>
   );
 
-  const horasMesFormatada = useMemo(() => {
-    if (horasMesPerfil != null) {
-      const h = Math.floor(horasMesPerfil / 60);
-      const m = horasMesPerfil % 60;
-      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    }
-
-    const mesAtual = today().slice(0, 7);
-    const totalMin = flights.reduce((acc, f) => {
-      if (!String(f.data_agendada || "").startsWith(mesAtual)) return acc;
-      return acc + flightDurationMinutes(f);
-    }, 0);
-    const h = Math.floor(totalMin / 60);
-    const m = totalMin % 60;
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }, [flights, horasMesPerfil]);
-
-  const pendentesCount = useMemo(
-    () =>
-      flights.filter((f) => STATUS_APROVAR.has(normalizeStatus(f.status)))
-        .length,
-    [flights],
-  );
+  const [checklistDirty, setChecklistDirty] = useState(false);
 
   const detail = selected;
 
@@ -716,7 +655,7 @@ export default function AgendaScreen() {
       if (filter === "aprovados") return STATUS_APROVADOS.has(status);
       if (filter === "historico")
         return Boolean(flightDate) && flightDate < today();
-      return !isClosedStatus(f.status);
+      return selectedDate ? true : !vooEncerrado(f);
     })
     .filter((f) => {
       if (!searchText.trim()) return true;
@@ -748,38 +687,13 @@ export default function AgendaScreen() {
             !isClosedStatus(flight.status),
         )?.id;
 
-  const upcomingFlights = flights
-    .filter(
-      (flight) =>
-        String(flight.data_agendada || "").slice(0, 10) >= today() &&
-        !isClosedStatus(flight.status),
-    )
-    .sort((a, b) =>
-      `${a.data_agendada || ""} ${hhmm(a.horario_previsto_agendamento)}`.localeCompare(
-        `${b.data_agendada || ""} ${hhmm(b.horario_previsto_agendamento)}`,
-      ),
-    );
-
+  const upcomingFlights = selecionarAgendamentos(flights, today());
   const nextFlight = upcomingFlights[0];
-  const resumoDia = selectedDate || today();
-  const voosDoDia = flights
-    .filter((flight) => flight.data_agendada?.slice(0, 10) === resumoDia)
-    .sort((a, b) =>
-      hhmm(a.horario_previsto_agendamento).localeCompare(
-        hhmm(b.horario_previsto_agendamento),
-      ),
-    );
-
-  const minutosDoDia = voosDoDia.reduce(
-    (total, flight) => total + flightDurationMinutes(flight),
-    0,
-  );
-
-  const horasDoDia =
-    minutosDoDia > 0
-      ? `${Math.floor(minutosDoDia / 60)}h${minutosDoDia % 60 ? ` ${minutosDoDia % 60}m` : ""}`
-      : "—";
-
+  const recentFlights = ultimosVoosMes(flights, calendarMonth, today());
+  const defaultView = filter === "todos" && !searchText.trim();
+  const showRecent = defaultView && !!selectedDate && (!visible.length || selectedDate === today() && !nextFlight);
+  const listedFlights = showRecent ? recentFlights : visible.filter(f => !(defaultView && f.id === nextFlight?.id));
+  
   const monthDate = new Date(`${calendarMonth}-01T12:00:00`);
   const monthDayCount = new Date(
     monthDate.getFullYear(),
@@ -797,12 +711,12 @@ export default function AgendaScreen() {
   ];
 
   const dateAnchor = new Date(`${selectedDate || today()}T12:00:00`);
-  const calendarDays = Array.from({ length: 5 }, (_, index) =>
+  const calendarDays = Array.from({ length: 7 }, (_, index) =>
     dateKey(
       new Date(
         dateAnchor.getFullYear(),
         dateAnchor.getMonth(),
-        dateAnchor.getDate() + index - 2,
+        dateAnchor.getDate() + index - (dateAnchor.getDay() + 6) % 7,
         12,
       ),
     ),
@@ -841,7 +755,10 @@ export default function AgendaScreen() {
         <Cabecalho
           titulo="Detalhes do voo"
           apoio="MEUS VOOS"
-          voltar={() => setSelected(null)}
+          voltar={() => {
+            if (checklistDirty) Alert.alert("Alterações não salvas", "Sair sem salvar o checklist?", [{ text: "Continuar editando", style: "cancel" }, { text: "Sair", style: "destructive", onPress: () => { setChecklistDirty(false); setSelected(null); } }]);
+            else setSelected(null);
+          }}
           acao={() => void openFlight(detail.voo.id, true)}
         />
       ) : (
@@ -918,119 +835,13 @@ export default function AgendaScreen() {
                 />
               )}
 
-              {/* Card Resumo do Dia */}
-              <View style={s.summaryCard}>
-                <View style={s.summaryIcon}>
-                  <Icon name="airplane" size={22} color={CORES.ciano} />
-                </View>
-                <Text style={s.summaryTitle}>Resumo do dia</Text>
-                <Text style={s.summarySubtitle}>
-                  Agenda operacional · {formatDateFull(resumoDia)}
-                </Text>
-
-                <View style={s.summaryRoute}>
-                  <View style={s.summaryAirport}>
-                    <Text style={s.summaryAirportCode}>
-                      {voosDoDia[0]?.origem || "----"}
-                    </Text>
-                    <Text numberOfLines={1} style={s.summaryAirportCity}>
-                      {voosDoDia[0]?.origem_cidade ||
-                        (voosDoDia.length ? "Origem" : "Sem voo no dia")}
-                    </Text>
-                  </View>
-
-                  <View style={s.summaryRouteLine}>
-                    <View style={s.routeDot} />
-                    <View style={s.dashedLine} />
-                    <Icon name="airplane" size={16} color={CORES.destaque} />
-                    <View style={s.dashedLine} />
-                    <View style={s.routeDot} />
-                  </View>
-
-                  <View style={[s.summaryAirport, { alignItems: "flex-end" }]}>
-                    <Text style={s.summaryAirportCode}>
-                      {voosDoDia[0]?.destino || "----"}
-                    </Text>
-                    <Text numberOfLines={1} style={s.summaryAirportCity}>
-                      {voosDoDia[0]?.destino_cidade ||
-                        (voosDoDia.length ? "Destino" : "Sem voo no dia")}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={s.summaryDivider} />
-
-                <View style={s.summaryStats}>
-                  <View style={s.summaryStat}>
-                    <Icon name="calendar" size={20} color={CORES.destaque} />
-                    <Text style={s.summaryStatValue}>{voosDoDia.length}</Text>
-                    <Text style={s.summaryStatLabel}>VOOS PROGRAMADOS</Text>
-                  </View>
-                  <View style={s.summaryStatDivider} />
-                  <View style={s.summaryStat}>
-                    <Icon name="clock" size={20} color={CORES.destaque} />
-                    <Text style={s.summaryStatValue}>{horasDoDia}</Text>
-                    <Text style={s.summaryStatLabel}>HORAS PROGRAMADAS</Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Atividades */}
-              <Text style={s.sectionHeading}>ATIVIDADES</Text>
-              <View style={s.activitiesRow}>
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel={`Próximos voos: ${upcomingFlights.length}`}
-                  onPress={() => {
-                    setFilter("todos");
-                    const nextDate = nextFlight?.data_agendada?.slice(0, 10);
-                    setSelectedDate(nextDate || null);
-                    if (nextDate) setCalendarMonth(nextDate.slice(0, 7));
-                  }}
-                  style={[s.activityCard, s.activityCardPrimary]}
-                >
-                  <Icon name="airplane" size={20} color={CORES.ciano} />
-                  <Text style={s.activityTitlePrimary}>Próximos voos</Text>
-                  <Text style={s.activityValuePrimary}>
-                    {upcomingFlights.length}
-                  </Text>
-                  <Text style={s.activityCaptionPrimary}>VER AGENDA</Text>
-                </Toque>
-
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel={`Voos a aprovar: ${pendentesCount}`}
-                  onPress={() => {
-                    setFilter("aprovar");
-                    setSelectedDate(null);
-                  }}
-                  style={s.activityCard}
-                >
-                  <Icon name="users" size={20} color={CORES.ciano} />
-                  <Text style={s.activityTitle}>A aprovar</Text>
-                  <Text style={s.activityValue}>{pendentesCount}</Text>
-                  <Text style={s.activityCaption}>PENDÊNCIAS</Text>
-                </Toque>
-
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel={`Horas no mês: ${horasMesFormatada}`}
-                  onPress={() => {
-                    setFilter("todos");
-                    setSelectedDate(null);
-                  }}
-                  style={s.activityCard}
-                >
-                  <Icon name="clock" size={20} color={CORES.ciano} />
-                  <Text style={s.activityTitle}>Horas no mês</Text>
-                  <Text style={s.activityValue}>{horasMesFormatada}</Text>
-                  <Text style={s.activityCaption}>VER VOOS</Text>
-                </Toque>
-              </View>
+              {nextFlight && (
+                <CardAgendamento voo={nextFlight} onPress={() => void openFlight(nextFlight.id)} />
+              )}
 
               {/* Seletor de Data */}
               <View style={s.datePickerCard}>
-                <Text style={s.datePickerTitle}>Selecionar data</Text>
+                <Text style={s.datePickerTitle}>Calendário</Text>
                 <Text style={s.datePickerSubtitle}>
                   Escolha o dia para ver a programação de voos
                 </Text>
@@ -1165,14 +976,14 @@ export default function AgendaScreen() {
               {/* Voos Programados */}
               <View style={s.scheduleHeading}>
                 <View style={s.scheduleDot} />
-                <Text style={s.scheduleTitle}>VOOS PROGRAMADOS</Text>
+                <Text style={s.scheduleTitle}>{showRecent ? "ÚLTIMOS VOOS DO MÊS" : "VOOS DA AGENDA"}</Text>
                 <View style={s.scheduleDot} />
               </View>
               <Text style={s.scheduleDate}>
-                {selectedDate ? formatDateFull(selectedDate) : "Todas as datas"}
+                {showRecent ? monthDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : selectedDate ? formatDateFull(selectedDate) : "Todas as datas"}
               </Text>
 
-              <ScrollView
+              {(!showRecent || searchOpen) && <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 style={s.filterScroll}
@@ -1218,14 +1029,14 @@ export default function AgendaScreen() {
                     );
                   })}
                 </View>
-              </ScrollView>
+              </ScrollView>}
 
-              {visible.length ? (
+              {listedFlights.length ? (
                 <Animated.View
                   key={`${filter}-${selectedDate || "all"}`}
                   entering={FadeInDown.duration(240)}
                 >
-                  {visible.map((f) => (
+                  {listedFlights.map((f) => (
                     <CardVooItem
                       key={f.id}
                       voo={f}
@@ -1237,8 +1048,8 @@ export default function AgendaScreen() {
               ) : (
                 <Vazio
                   icone="calendar"
-                  titulo="Nenhum voo neste filtro"
-                  texto="Altere o filtro ou use a busca para localizar outro voo."
+                  titulo={showRecent ? "Nenhum voo realizado neste mês" : "Nenhum outro voo nesta data"}
+                  texto={showRecent ? "Selecione outro mês para consultar o histórico." : "Altere a data ou use a busca para localizar outro voo."}
                 />
               )}
             </>
@@ -1300,29 +1111,14 @@ export default function AgendaScreen() {
                 })}
               </View>
 
+              <View style={detailTab === "checklist" ? undefined : { display: "none" }}>
+                <PreparacaoChecklist key={detail.voo.id} id={detail.voo.id} inline onDirtyChange={setChecklistDirty} />
+              </View>
               <Animated.View
                 key={detailTab}
                 entering={FadeInDown.duration(240)}
                 style={s.detailTabContent}
               >
-                {detailTab === "checklist" && (
-                  <>
-                    <Text style={s.section}>PREPARAÇÃO DA AERONAVE</Text>
-                    <View style={s.panel}>
-                      <Text style={s.rowTitle}>Checklist pré-voo</Text>
-                      <Text style={[s.secondary, { marginTop: 4 }]}>
-                        Confira a aeronave e a tripulação antes da operação.
-                      </Text>
-                    </View>
-                    {action("Abrir checklist", "check-square", () =>
-                      router.push({
-                        pathname: "/preparacao-voo",
-                        params: { id: detail.voo.id },
-                      }),
-                    )}
-                  </>
-                )}
-
                 {detailTab === "briefing" && (
                   <>
                     <Text style={s.section}>BRIEFING E TRIPULAÇÃO</Text>
