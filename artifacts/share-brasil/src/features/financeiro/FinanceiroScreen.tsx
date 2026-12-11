@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   Platform,
@@ -18,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { FolderCard } from "@/src/components/FolderCard";
 import { apiFetch } from "@/src/lib/api";
+import { abrirArquivoPrivado } from "@/src/lib/arquivo-privado";
 import {
   PagamentoFolha,
   RelatorioReembolso,
@@ -25,6 +27,7 @@ import {
   agruparPorCompetencia,
   deFolha,
   deReembolso,
+  Comprovante,
   mesDaCompetencia,
   moedaCentavos,
   nomeCompetencia,
@@ -52,37 +55,79 @@ const TIPO_CONFIG = {
 
 function FinancialCard({ item, colors }: { item: Recebimento; colors: ReturnType<typeof useColors> }) {
   const cfg = TIPO_CONFIG[item.origem];
+  const [anexosAbertos, setAnexosAbertos] = useState(false);
+  const comprovantes = item.comprovantes;
+  const abrirComprovante = async (comprovante: Comprovante) => {
+    try {
+      await abrirArquivoPrivado(comprovante.caminho, comprovante.nome, comprovante.mime);
+    } catch (e) {
+      Alert.alert("Arquivo indisponível", e instanceof Error ? e.message : "Não foi possível abrir.");
+    }
+  };
+  const acaoComprovante = () => {
+    if (comprovantes.length === 1) void abrirComprovante(comprovantes[0]);
+    else setAnexosAbertos((aberto) => !aberto);
+  };
   return (
-    <View style={[fStyles.card, { backgroundColor: colors.card }]}>
-      <View style={[fStyles.icon, { backgroundColor: cfg.bg }]}>
-        <Feather name={cfg.icon} size={18} color={cfg.color} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[fStyles.desc, { color: colors.foreground }]} numberOfLines={1}>{item.titulo}</Text>
-        <Text style={[fStyles.date, { color: colors.mutedForeground }]}>{item.detalhe} · {formatDate(item.data)}</Text>
-      </View>
-      <View style={{ alignItems: "flex-end" }}>
-        <Text style={[fStyles.valor, { color: item.situacao === "previsto" ? colors.gold : item.situacao === "cancelado" ? colors.mutedForeground : colors.success }]}>
-          {moedaCentavos(item.valorCentavos)}
-        </Text>
-        <View style={[fStyles.badge, { backgroundColor: item.situacao === "previsto" ? "#FEF9C3" : item.situacao === "cancelado" ? colors.muted : "#DCFCE7" }]}>
-          <Text style={[fStyles.badgeText, { color: item.situacao === "previsto" ? "#CA8A04" : item.situacao === "cancelado" ? colors.mutedForeground : "#16A34A" }]}>
-            {item.situacao === "previsto" ? "Previsto" : item.situacao === "cancelado" ? "Cancelado" : "Recebido"}
+    <View style={fStyles.item}>
+      <View style={[fStyles.card, { backgroundColor: colors.card }]}>
+        <View style={[fStyles.icon, { backgroundColor: cfg.bg }]}>
+          <Feather name={cfg.icon} size={18} color={cfg.color} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[fStyles.desc, { color: colors.foreground }]} numberOfLines={1}>{item.titulo}</Text>
+          <Text style={[fStyles.date, { color: colors.mutedForeground }]}>{item.detalhe} · {formatDate(item.data)}</Text>
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text style={[fStyles.valor, { color: item.situacao === "previsto" ? colors.gold : item.situacao === "cancelado" ? colors.mutedForeground : colors.success }]}>
+            {moedaCentavos(item.valorCentavos)}
           </Text>
+          <View style={[fStyles.badge, { backgroundColor: item.situacao === "previsto" ? "#FEF9C3" : item.situacao === "cancelado" ? colors.muted : "#DCFCE7" }]}>
+            <Text style={[fStyles.badgeText, { color: item.situacao === "previsto" ? "#CA8A04" : item.situacao === "cancelado" ? colors.mutedForeground : "#16A34A" }]}>
+              {item.situacao === "previsto" ? "Previsto" : item.situacao === "cancelado" ? "Cancelado" : "Recebido"}
+            </Text>
+          </View>
+          {!!comprovantes.length && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={comprovantes.length > 1 ? `Ver comprovantes de ${item.titulo}` : `Ver comprovante de ${item.titulo}`}
+              accessibilityState={{ expanded: anexosAbertos }}
+              onPress={acaoComprovante}
+              style={fStyles.verComprovante}
+            >
+              <Feather name="eye" size={16} color={colors.primary} />
+            </Pressable>
+          )}
         </View>
       </View>
+      {anexosAbertos && (
+        <View style={[fStyles.anexos, { backgroundColor: colors.card }]}>
+          {comprovantes.map((comprovante) => (
+            <Pressable
+              key={comprovante.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver ${comprovante.nome}`}
+              onPress={() => void abrirComprovante(comprovante)}
+              style={fStyles.anexo}
+            >
+              <Text style={[fStyles.anexoNome, { color: colors.foreground }]} numberOfLines={1}>{comprovante.nome}</Text>
+              <Feather name="eye" size={16} color={colors.primary} />
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
 const fStyles = StyleSheet.create({
+  item: { marginBottom: 10 },
   card: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     borderRadius: 14,
     padding: 14,
-    marginBottom: 10,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
@@ -95,6 +140,10 @@ const fStyles = StyleSheet.create({
   valor: { fontSize: 16, fontFamily: "Inter_700Bold" },
   badge: { borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 },
   badgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  verComprovante: { marginTop: 8, padding: 4 },
+  anexos: { marginTop: 6, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 4 },
+  anexo: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  anexoNome: { flex: 1, fontSize: 13, fontFamily: "Inter_500Medium" },
 });
 
 export default function FinanceiroScreen() {
@@ -184,12 +233,6 @@ export default function FinanceiroScreen() {
     }));
   }, [itens, activeFilter, mesAberto]);
 
-  const summary = useMemo(() => {
-    const recebido = itens.filter((x) => x.situacao === "recebido").reduce((sum, x) => sum + x.valorCentavos, 0);
-    const previsto = itens.filter((x) => x.situacao === "previsto").reduce((sum, x) => sum + x.valorCentavos, 0);
-    return { recebido, previsto };
-  }, [itens]);
-
   const mostrandoPastas = activeFilter === "Pagos" && mesAberto === null;
   const mostrandoMes = activeFilter === "Pagos" && mesAberto !== null;
 
@@ -209,16 +252,6 @@ export default function FinanceiroScreen() {
       />
       <View style={[styles.header, { paddingTop: topPadding + 16, backgroundColor: "rgba(20, 28, 47, 0.02)", borderBottomColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>Financeiro</Text>
-        <View style={styles.summaryCards}>
-          <View style={[styles.summaryCard, { backgroundColor: "#EFF6FF" }]}>
-            <Text style={[styles.summaryLabel, { color: "#3B82F6" }]}>Pagos</Text>
-            <Text style={[styles.summaryValue, { color: "#1D4ED8" }]}>{moedaCentavos(summary.recebido)}</Text>
-          </View>
-          <View style={[styles.summaryCard, { backgroundColor: "#FEF9C3" }]}>
-            <Text style={[styles.summaryLabel, { color: "#CA8A04" }]}>A Receber</Text>
-            <Text style={[styles.summaryValue, { color: "#B45309" }]}>{moedaCentavos(summary.previsto)}</Text>
-          </View>
-        </View>
         {!!erro && (
           <View style={[styles.relAlert, { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }]}>
             <Feather name="info" size={14} color="#D97706" />
@@ -355,10 +388,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   title: { fontSize: 24, fontFamily: "Inter_700Bold", marginBottom: 14 },
-  summaryCards: { flexDirection: "row", gap: 10, marginBottom: 18 },
-  summaryCard: { flex: 1, borderRadius: 12, padding: 12 },
-  summaryLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  summaryValue: { fontSize: 15, fontFamily: "Inter_700Bold", marginTop: 4 },
   relAlert: {
     flexDirection: "row",
     alignItems: "center",

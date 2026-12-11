@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useColors } from "@/hooks/useColors";
 
 type FolderCardProps = {
@@ -17,6 +17,27 @@ type FolderCardProps = {
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 };
+
+function IconePasta() {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={styles.pasta}
+    >
+      <View style={styles.aba} />
+      <View style={styles.corpoSombra}>
+        <View style={styles.corpo}>
+          <LinearGradient colors={["#19a8df", "#078ac5"]} style={StyleSheet.absoluteFill} />
+        </View>
+      </View>
+      <View style={styles.frente}>
+        <LinearGradient colors={["#25b1e8", "#0b96d0"]} style={StyleSheet.absoluteFill} />
+      </View>
+      <View style={styles.folha} />
+    </View>
+  );
+}
 
 export function FolderCard({
   name,
@@ -41,9 +62,7 @@ export function FolderCard({
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.iconContainer, { backgroundColor: colors.primary + "20" }]}>
-        <Feather name="folder" size={22} color={colors.primary} />
-      </View>
+      <IconePasta />
       <Text numberOfLines={1} style={[styles.name, { color: colors.foreground }]}>
         {name}
       </Text>
@@ -52,50 +71,99 @@ export function FolderCard({
           {description}
         </Text>
       )}
-      <View style={styles.footer}>
-        <Text numberOfLines={1} style={[styles.count, { color: colors.mutedForeground }]}>
-          {quantidade}
-        </Text>
-        {onPress && <Feather name="chevron-right" size={16} color={colors.mutedForeground} />}
-      </View>
+      <Text numberOfLines={1} style={[styles.count, { color: colors.mutedForeground }]}>
+        {quantidade}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 142,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  iconContainer: {
-    width: 40,
-    height: 40,
+    minHeight: 158,
     borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
+  },
+  pasta: {
+    width: 58,
+    height: 52,
+  },
+  aba: {
+    position: "absolute",
+    left: 2,
+    top: 0,
+    width: 27,
+    height: 15,
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5,
+    backgroundColor: "#159bd3",
+  },
+  corpoSombra: {
+    position: "absolute",
+    left: 0,
+    bottom: 2,
+    width: 58,
+    height: 39,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  corpo: {
+    flex: 1,
+    overflow: "hidden",
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
+  },
+  frente: {
+    position: "absolute",
+    left: 6,
+    bottom: 7,
+    width: 49,
+    height: 29,
+    overflow: "hidden",
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+  },
+  folha: {
+    position: "absolute",
+    left: 15,
+    top: 7,
+    width: 40,
+    height: 8,
+    borderRadius: 2,
+    backgroundColor: "#3db7e7",
+    opacity: 0.9,
   },
   name: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: "Inter_600SemiBold",
+    textAlign: "center",
+    maxWidth: "100%",
   },
   description: {
-    marginTop: -6,
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-  },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 4,
+    textAlign: "center",
+    maxWidth: "100%",
   },
   count: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
+    textAlign: "center",
   },
   pressed: {
     opacity: 0.8,

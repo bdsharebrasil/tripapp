@@ -21,16 +21,26 @@ export function lerMetar(raw?: string) {
     condicao,
   };
 }
-export function condicaoBoletim(raw: string): { texto: string; icone: "sun" | "cloud" | "wind" | "activity" | "droplet" } {
+export type CodigoClima =
+  | "clear-day"
+  | "partly-cloudy-day"
+  | "cloudy"
+  | "overcast"
+  | "fog"
+  | "rain"
+  | "thunderstorms"
+  | "not-available";
+
+export function condicaoBoletim(raw: string): { texto: string; codigo: CodigoClima } {
   const t = raw.toUpperCase().replace(/=/g, "").split(/\bRMK\b/)[0].split(/\s+/);
-  if (t.some(x => /^(?:[-+]|VC)?TS[A-Z]*$/.test(x))) return { texto: "Trovoadas", icone: "activity" };
-  if (t.some(x => /^(?:[-+]|VC)?(?:SH)?(?:RA|DZ)[A-Z]*$/.test(x))) return { texto: "Chuva", icone: "droplet" };
-  if (t.some(x => /^(?:BR|FG|HZ|FZFG)$/.test(x))) return { texto: "Visibilidade reduzida", icone: "wind" };
-  if (t.some(x => /^OVC\d{3}/.test(x))) return { texto: "Encoberto", icone: "cloud" };
-  if (t.some(x => /^BKN\d{3}/.test(x))) return { texto: "Nublado", icone: "cloud" };
-  if (t.some(x => /^(?:FEW|SCT)\d{3}/.test(x))) return { texto: "Parcialmente nublado", icone: "cloud" };
-  if (t.some(x => /^(?:CAVOK|SKC|CLR|NSC|NCD)$/.test(x))) return { texto: "Sem nuvens significativas", icone: "sun" };
-  return { texto: "Não informado", icone: "cloud" };
+  if (t.some(x => /^(?:[-+]|VC)?TS[A-Z]*$/.test(x))) return { texto: "Trovoadas", codigo: "thunderstorms" };
+  if (t.some(x => /^(?:[-+]|VC)?(?:SH)?(?:RA|DZ)[A-Z]*$/.test(x))) return { texto: "Chuva", codigo: "rain" };
+  if (t.some(x => /^(?:BR|FG|HZ|FZFG)$/.test(x))) return { texto: "Visibilidade reduzida", codigo: "fog" };
+  if (t.some(x => /^OVC\d{3}/.test(x))) return { texto: "Encoberto", codigo: "overcast" };
+  if (t.some(x => /^BKN\d{3}/.test(x))) return { texto: "Nublado", codigo: "cloudy" };
+  if (t.some(x => /^(?:FEW|SCT)\d{3}/.test(x))) return { texto: "Parcialmente nublado", codigo: "partly-cloudy-day" };
+  if (t.some(x => /^(?:CAVOK|SKC|CLR|NSC|NCD)$/.test(x))) return { texto: "Sem nuvens significativas", codigo: "clear-day" };
+  return { texto: "Não informado", codigo: "not-available" };
 }
 /** Cada cartão corresponde a um período/grupo publicado, não a uma hora interpolada. */
 export function lerTaf(raw?: string) {
@@ -62,15 +72,15 @@ export function lerPrevisaoDiaria(raw?: string) {
     else item.minima.push(temperatura);
     dias.set(dia, item);
   }
-  const ordemIcones = ["activity", "droplet", "wind", "cloud", "sun"] as const;
+  const ordemCodigos = ["thunderstorms", "rain", "fog", "overcast", "cloudy", "partly-cloudy-day", "clear-day"] as const;
   const previsoes = lerTaf(raw);
   return [...dias.entries()].map(([dia, temperaturas]) => {
     const condicoesDoDia = previsoes.filter((item) =>
       item.periodo.includes(`Dia ${dia}`),
     );
     const condicao =
-      ordemIcones
-        .map((icone) => condicoesDoDia.find((item) => item.icone === icone))
+      ordemCodigos
+        .map((codigo) => condicoesDoDia.find((item) => item.codigo === codigo))
         .find(Boolean) ?? previsoes[0];
     return {
       dia,
@@ -80,7 +90,7 @@ export function lerPrevisaoDiaria(raw?: string) {
           : temperaturas.minima.length > 0
             ? Math.min(...temperaturas.minima)
             : null,
-      icone: condicao?.icone ?? condicaoBoletim(raw).icone,
+      codigo: condicao?.codigo ?? condicaoBoletim(raw).codigo,
     };
   });
 }

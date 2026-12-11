@@ -12,6 +12,12 @@ export type PagamentoFolha = {
   comprovante_url?: string | null;
 };
 
+export type AnexoReembolso = {
+  id: string;
+  nome_arquivo?: string;
+  tipo_arquivo?: string;
+};
+
 export type RelatorioReembolso = {
   id: string;
   numero_relatorio?: string;
@@ -26,6 +32,15 @@ export type RelatorioReembolso = {
   pagamento_valor?: number;
   pagamento_data?: string;
   data_pagamento?: string;
+  despesas?: { anexos?: AnexoReembolso[] }[];
+  anexos?: AnexoReembolso[];
+};
+
+export type Comprovante = {
+  id: string;
+  nome: string;
+  caminho: string;
+  mime: string;
 };
 
 export type Origem = "folha" | "reembolso";
@@ -42,7 +57,7 @@ export type Recebimento = {
   data: string;
   competencia: string;
   holeriteUrl?: string | null;
-  comprovanteUrl?: string | null;
+  comprovantes: Comprovante[];
   relatorioId?: string;
 };
 
@@ -77,7 +92,16 @@ export function deFolha(p: PagamentoFolha): Recebimento {
     data: String(p.data_pagamento || p.data_prevista || "").slice(0, 10),
     competencia: `${p.competencia_ano}-${mes}`,
     holeriteUrl: p.holerite_url,
-    comprovanteUrl: p.comprovante_url,
+    comprovantes: p.comprovante_url
+      ? [
+          {
+            id: "comprovante",
+            nome: "Comprovante de pagamento",
+            caminho: p.comprovante_url,
+            mime: mimeDoCaminho(p.comprovante_url),
+          },
+        ]
+      : [],
   };
 }
 
@@ -97,6 +121,18 @@ export function deReembolso(r: RelatorioReembolso): Recebimento[] {
       r.criado_em ||
       "",
   ).slice(0, 10);
+  const anexos = new Map<string, AnexoReembolso>();
+  for (const anexo of [
+    ...(r.anexos ?? []),
+    ...(r.despesas ?? []).flatMap((despesa) => despesa.anexos ?? []),
+  ])
+    anexos.set(anexo.id, anexo);
+  const comprovantes: Comprovante[] = [...anexos.values()].map((anexo) => ({
+    id: anexo.id,
+    nome: anexo.nome_arquivo || "Comprovante",
+    caminho: `/api/financeiro/relatorios-despesa-viagem/${encodeURIComponent(r.id)}/anexos-tripulante/${encodeURIComponent(anexo.id)}/arquivo`,
+    mime: anexo.tipo_arquivo || mimeDoCaminho(anexo.nome_arquivo || ""),
+  }));
   const base = {
     origem: "reembolso" as const,
     titulo: "Reembolso",
@@ -107,6 +143,7 @@ export function deReembolso(r: RelatorioReembolso): Recebimento[] {
     data,
     competencia: data.slice(0, 7),
     relatorioId: r.id,
+    comprovantes: [] as Comprovante[],
   };
   const itens: Recebimento[] = [];
   if (pago > 0)
@@ -115,6 +152,7 @@ export function deReembolso(r: RelatorioReembolso): Recebimento[] {
       id: `reembolso-${r.id}`,
       valorCentavos: pago,
       situacao: "recebido",
+      comprovantes,
     });
   if (CANCELADOS.has(status))
     itens.push({

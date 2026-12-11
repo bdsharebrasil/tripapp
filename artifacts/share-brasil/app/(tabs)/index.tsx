@@ -38,6 +38,10 @@ import {
   ResumoMeteorologia,
   PainelMeteorologia,
 } from "@/src/features/home/PainelMeteorologia";
+import {
+  buscarPrevisaoDiaria,
+  type PrevisaoDia,
+} from "@/src/features/home/previsaoDiaria";
 
 type Voo = {
   id: string;
@@ -195,15 +199,8 @@ const MENUS: { titulo: string; icone: Icone; path: Href }[] = [
     path: "/(tabs)/despesa-viagem",
   },
   { titulo: "Financeiro", icone: "wallet", path: "/(tabs)/financeiro" },
-  {
-    titulo: "Relatórios de viagem",
-    icone: "bar-chart-2",
-    path: "/relatorio-viagem",
-  },
   { titulo: "Férias", icone: "sun", path: "/ferias" },
-  { titulo: "Horas de voo", icone: "clock", path: "/(tabs)/horas" },
   { titulo: "Minhas horas", icone: "clock", path: "/minhas-horas" },
-  { titulo: "Documentos de voo", icone: "file", path: "/relatorio-voo" },
   { titulo: "Notificações", icone: "bell", path: "/notificacoes" },
   { titulo: "Meu perfil", icone: "user", path: "/(tabs)/perfil" },
 ];
@@ -331,6 +328,9 @@ export default function HomeScreen() {
   const [error, setError] = useState("");
   const [clima, setClima] = useState<Clima | null>(null);
   const [carregandoClima, setCarregandoClima] = useState(false);
+  const [previsaoDiaria, setPrevisaoDiaria] = useState<PrevisaoDia[] | null>(
+    null,
+  );
   const [menuVisivel, setMenuVisivel] = useState(false);
   const [configVisivel, setConfigVisivel] = useState(false);
   const [localConfigVisivel, setLocalConfigVisivel] = useState(false);
@@ -463,10 +463,9 @@ export default function HomeScreen() {
 
   const p = perfil?.perfil;
   const nome = p?.nome_exibicao || p?.nome_completo || "Comandante";
-  const primeiroNome =
-    p?.nome_exibicao?.split(" ")[0] ||
-    p?.nome_completo?.split(" ")[0] ||
-    "tripulante";
+  const hora = new Date().getHours();
+  const saudacao =
+    hora < 5 || hora >= 18 ? "Boa noite" : hora < 12 ? "Bom dia" : "Boa tarde";
 
   const hojeIso = hoje();
   const fimSemana = isoLocal(new Date(Date.now() + 7 * 86400000));
@@ -520,6 +519,21 @@ export default function HomeScreen() {
     return () => {
       ativo = false;
       clearInterval(timer);
+    };
+  }, [localHome.codigo]);
+
+  useEffect(() => {
+    let ativo = true;
+    setPrevisaoDiaria(null);
+    buscarPrevisaoDiaria(localHome.codigo)
+      .then((resposta) => {
+        if (ativo) setPrevisaoDiaria(resposta);
+      })
+      .catch(() => {
+        if (ativo) setPrevisaoDiaria(null);
+      });
+    return () => {
+      ativo = false;
     };
   }, [localHome.codigo]);
 
@@ -658,7 +672,7 @@ export default function HomeScreen() {
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.perfilCargo} numberOfLines={1}>
-                    {perfil?.tripulante?.tipo_licenca || "Tripulante"}
+                    {saudacao}, Cmte
                   </Text>
                   <Text style={s.perfilNome} numberOfLines={1}>
                     {nome}
@@ -684,32 +698,6 @@ export default function HomeScreen() {
                 </Toque>
               </View>
             </View>
-
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel={`Alterar local atual: ${localHome.nome}`}
-              onPress={() => {
-                setIcaoLocal(localHome.codigo);
-                setErroLocal("");
-                setLocalConfigVisivel(true);
-              }}
-              style={s.localHome}
-            >
-              <View style={s.localHomeIcone}>
-                <Icon name="map" size={18} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.localHomeRotulo}>
-                  {localHome.origem === "gps"
-                    ? "LOCAL ATUAL"
-                    : "LOCAL CONFIGURADO"}
-                </Text>
-                <Text style={s.localHomeNome} numberOfLines={1}>
-                  {localHome.nome} · {localHome.codigo}
-                </Text>
-              </View>
-              <Icon name="edit-3" size={18} color="#DDEEFF" />
-            </Toque>
           </View>
 
           {!dashboardLivre && (
@@ -742,35 +730,11 @@ export default function HomeScreen() {
 
           <>
             <ResumoMeteorologia dados={clima} carregando={carregandoClima} />
-            {dashboardLivre && (
-              <View style={s.statusHoje}>
-                <View
-                  style={[
-                    s.statusIcone,
-                    !!error && { backgroundColor: "rgba(251,191,36,0.15)" },
-                  ]}
-                >
-                  <Icon
-                    name={error ? "alert-circle" : "check-circle"}
-                    size={25}
-                    color={error ? "#FBC44C" : "#6EE7B7"}
-                  />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.statusTitulo}>
-                    {error
-                      ? "Dados incompletos"
-                      : `Tudo em dia, ${primeiroNome}.`}
-                  </Text>
-                  <Text style={s.statusApoio}>
-                    {error
-                      ? "Atualize para confirmar seus voos e pendências."
-                      : "Sem voos ou relatórios pendentes encontrados."}
-                  </Text>
-                </View>
-              </View>
-            )}
-            <PainelMeteorologia dados={clima} carregando={carregandoClima} />
+            <PainelMeteorologia
+              dados={clima}
+              carregando={carregandoClima}
+              previsaoDiaria={previsaoDiaria}
+            />
           </>
 
           {proximo && (
@@ -943,31 +907,6 @@ export default function HomeScreen() {
                 </Toque>
               ))}
           </ScrollView>
-          {dashboardLivre && (
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel="Planejar um voo"
-              onPress={() => router.push("/(tabs)/plano-voo")}
-              style={s.planejarVooCard}
-            >
-              <LinearGradient
-                colors={["#30B1C2", "#337FC8"]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.planejarKicker}>PLANEJAMENTO</Text>
-                <Text style={s.planejarTitulo}>Planejar um voo</Text>
-                <Text style={s.planejarApoio}>
-                  Rota, AISWEB, METAR/TAF e combustível
-                </Text>
-              </View>
-              <View style={s.planejarSeta}>
-                <Icon name="arrow-right" size={25} color="#286BB2" />
-              </View>
-            </Toque>
-          )}
 
           <View style={[s.secaoLinha, dashboardLivre && s.oculto]}>
             <View style={s.secaoTituloLinha}>
@@ -1329,8 +1268,8 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: 16,
+    marginBottom: 16,
   },
   avatarWrap: {
     borderRadius: 24,
@@ -1714,8 +1653,10 @@ const s = StyleSheet.create({
     fontSize: 13,
   },
   grade: {
+    flexGrow: 1,
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 13,
     paddingRight: 4,
     paddingBottom: 5,
@@ -1893,45 +1834,6 @@ const s = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 9,
     lineHeight: 13,
-  },
-  planejarVooCard: {
-    marginTop: 24,
-    minHeight: 114,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 20,
-    borderRadius: 26,
-    overflow: "hidden",
-    backgroundColor: "#337FC8",
-  },
-  planejarKicker: {
-    color: "#D4F2FB",
-    fontFamily: "Inter_700Bold",
-    fontSize: 10,
-    letterSpacing: 1.7,
-    marginBottom: 3,
-  },
-  planejarTitulo: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 24,
-    letterSpacing: -0.6,
-  },
-  planejarApoio: {
-    color: "#E3F5FF",
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  planejarSeta: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
   },
   configAtalhos: {
     flexDirection: "row",

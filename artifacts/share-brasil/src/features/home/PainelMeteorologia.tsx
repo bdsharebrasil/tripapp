@@ -1,6 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
+  Image,
+  ImageSourcePropType,
   Modal,
   Pressable,
   ScrollView,
@@ -10,10 +14,21 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, {
+  Circle,
+  Defs,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
 import { Icon, Toque, type Icone } from "@/src/components/ui";
+import { WeatherIcon } from "@/src/components/WeatherIcon";
 import { lerMetar, lerPrevisaoDiaria } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
+import type { PrevisaoDia } from "./previsaoDiaria";
+
+const QNH_IMAGEM = require("@/assets/images/qnh-velocimetro.webp");
 
 export function FundoMeteorologia() {
   return (
@@ -69,6 +84,141 @@ export function FundoMeteorologia() {
   );
 }
 
+const LIMITE_SOL_C = 25;
+
+const GOTAS = Array.from({ length: 14 }, (_, i) => ({
+  posicao: `${(i * 37) % 100}%`,
+  duracao: 900 + ((i * 131) % 600),
+  atraso: (i * 173) % 1200,
+}));
+
+function usarLoop(duracao: number, atraso = 0) {
+  const progresso = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animacao = Animated.loop(
+      Animated.timing(progresso, {
+        toValue: 1,
+        duration: duracao,
+        delay: atraso,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+    animacao.start();
+    return () => animacao.stop();
+  }, [progresso, duracao, atraso]);
+  return progresso;
+}
+
+function Gota({
+  posicao,
+  duracao,
+  atraso,
+}: {
+  posicao: string;
+  duracao: number;
+  atraso: number;
+}) {
+  const progresso = usarLoop(duracao, atraso);
+  return (
+    <Animated.View
+      style={[
+        s.gota,
+        {
+          left: posicao,
+          opacity: progresso.interpolate({
+            inputRange: [0, 0.1, 0.9, 1],
+            outputRange: [0, 0.6, 0.6, 0],
+          }),
+          transform: [
+            {
+              translateY: progresso.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-20, 200],
+              }),
+            },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
+function EfeitoSol() {
+  const pulso = usarLoop(4000);
+  return (
+    <Animated.View
+      style={[
+        s.sol,
+        {
+          opacity: pulso.interpolate({
+            inputRange: [0, 0.5, 1],
+            outputRange: [0.6, 1, 0.6],
+          }),
+        },
+      ]}
+    >
+      <Svg width={200} height={200}>
+        <Defs>
+          <RadialGradient id="solGlow" cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor="#FCE8A6" stopOpacity={0.55} />
+            <Stop offset="1" stopColor="#FCE8A6" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={100} cy={100} r={100} fill="url(#solGlow)" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+function Aviao({ largura }: { largura: number }) {
+  const progresso = usarLoop(12000);
+  return (
+    <Animated.View
+      style={[
+        s.aviao,
+        {
+          transform: [
+            {
+              translateX: progresso.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-40, largura + 40],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      <Icon name="airplane" size={16} color="#FFFFFF" />
+    </Animated.View>
+  );
+}
+
+function EfeitoClima({
+  temperatura,
+  largura,
+}: {
+  temperatura: number | null;
+  largura: number;
+}) {
+  if (temperatura == null) return null;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={s.efeitos}
+    >
+      {temperatura >= LIMITE_SOL_C ? (
+        <EfeitoSol />
+      ) : (
+        GOTAS.map((gota) => <Gota key={gota.posicao} {...gota} />)
+      )}
+      <Aviao largura={largura} />
+    </View>
+  );
+}
+
 export function ResumoMeteorologia({
   dados,
   carregando,
@@ -81,6 +231,7 @@ export function ResumoMeteorologia({
   const temperatura = m.temperatura ?? dados?.temperature_c ?? null;
   return (
     <View style={s.resumo}>
+      <EfeitoClima temperatura={temperatura} largura={width} />
       <View style={s.linha}>
         <Icon name="map" size={16} color="#D8E7F7" />
         <Text style={s.local}>São Paulo · {dados?.loc || "SBMT"}</Text>
@@ -95,7 +246,7 @@ export function ResumoMeteorologia({
               numberOfLines={1}
               style={[
                 s.temperatura,
-                { fontSize: Math.min(92, Math.max(58, width * 0.24)) },
+                { fontSize: Math.min(64, Math.max(44, width * 0.16)) },
               ]}
             >
               {temperatura ?? "—"}
@@ -107,26 +258,21 @@ export function ResumoMeteorologia({
       <Text style={s.condicao}>
         {dados?.metar ? m.condicao.texto : "Meteorologia indisponível"}
       </Text>
-      <Text style={s.sub}>
-        {m.observado
-          ? "METAR · dia " + m.observado
-          : carregando
-            ? "Consultando boletim..."
-            : "Aguardando boletim do aeródromo"}
-      </Text>
     </View>
   );
 }
 
 function Instrumento({
   icone,
+  imagem,
   cor,
   valor,
   unidade,
   legenda,
   angulo,
 }: {
-  icone: Icone;
+  icone?: Icone;
+  imagem?: ImageSourcePropType;
   cor: string;
   valor: string;
   unidade?: string;
@@ -144,7 +290,11 @@ function Instrumento({
                 : { transform: [{ rotate: angulo + "deg" }] }
             }
           >
-            <Icon name={icone} size={22} color={cor} />
+            {imagem ? (
+              <Image source={imagem} style={s.imagemInstrumento} />
+            ) : (
+              icone && <Icon name={icone} size={22} color={cor} />
+            )}
           </View>
           <Text numberOfLines={1} adjustsFontSizeToFit style={s.valor}>
             {valor}
@@ -160,13 +310,17 @@ function Instrumento({
 export function PainelMeteorologia({
   dados,
   carregando,
+  previsaoDiaria,
 }: {
   dados: Clima | null;
   carregando: boolean;
+  previsaoDiaria: PrevisaoDia[] | null;
 }) {
   const [boletimAberto, setBoletimAberto] = useState<"METAR" | "TAF" | null>(null);
   const m = lerMetar(dados?.metar);
-  const previsao = lerPrevisaoDiaria(dados?.taf);
+  const previsao: PrevisaoDia[] = previsaoDiaria?.length
+    ? previsaoDiaria
+    : lerPrevisaoDiaria(dados?.taf).map((item) => ({ ...item, hoje: false }));
   const vento =
     m.vento ??
     (dados?.wind?.speed_kt != null
@@ -183,22 +337,26 @@ export function PainelMeteorologia({
     <View style={s.painel}>
       <View style={s.tituloLinha}>
         <Text style={s.titulo}>Próximos dias</Text>
-        <Text style={s.sub}>TAF · UTC</Text>
       </View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.previsoes}
       >
-        {previsao.map((item) => (
-          <View key={item.dia} style={s.previsao}>
-            <Text style={s.previsaoTempo}>Dia {item.dia}</Text>
-            <Icon name={item.icone} color="#CFDAEA" size={20} />
-            <Text style={s.previsaoValor}>
-              {item.temperatura == null ? "—" : item.temperatura + "°"}
-            </Text>
-          </View>
-        ))}
+        {previsao.map((item) => {
+          const hoje = item.hoje;
+          return (
+            <View key={item.dia} style={[s.previsao, hoje && s.agora]}>
+              <Text style={[s.previsaoTempo, hoje && s.previsaoTempoAgora]}>
+                {hoje ? "Hoje" : `Dia ${item.dia}`}
+              </Text>
+              <WeatherIcon codigo={item.codigo} size={28} />
+              <Text style={s.previsaoValor}>
+                {item.temperatura == null ? "—" : item.temperatura + "°"}
+              </Text>
+            </View>
+          );
+        })}
         {!previsao.length && (
           <View style={[s.previsao, { width: 138 }]}>
             <Text style={s.periodo}>
@@ -207,7 +365,7 @@ export function PainelMeteorologia({
           </View>
         )}
       </ScrollView>
-      <View style={s.tituloLinha}>
+      <View style={[s.tituloLinha, s.tituloPainel]}>
         <Text style={s.titulo}>Painel {dados?.loc || "SBMT"}</Text>
         <View style={s.acoesBoletim}>
           <Toque
@@ -253,7 +411,7 @@ export function PainelMeteorologia({
           legenda="VISIBILIDADE"
         />
         <Instrumento
-          icone="activity"
+          imagem={QNH_IMAGEM}
           cor="#C5B3FF"
           valor={qnh ?? "—"}
           unidade="hPa"
@@ -309,10 +467,28 @@ const s = StyleSheet.create({
     overflow: "hidden",
   },
   resumo: {
-    paddingTop: 12,
+    alignItems: "flex-start",
+    paddingTop: 25,
+    paddingRight: 0,
     paddingBottom: 8,
+    paddingLeft: 24,
+    marginLeft: -17,
+    marginRight: -17,
+    marginTop: -11,
+    marginBottom: -11,
     justifyContent: "center",
   },
+  efeitos: { ...StyleSheet.absoluteFill, overflow: "hidden" },
+  sol: { position: "absolute", top: -60, right: -60 },
+  gota: {
+    position: "absolute",
+    top: 0,
+    width: 1.5,
+    height: 14,
+    borderRadius: 1,
+    backgroundColor: "#BFDDF5",
+  },
+  aviao: { position: "absolute", top: 18, left: 0, opacity: 0.8 },
   linha: { flexDirection: "row", alignItems: "center", gap: 5 },
   local: { fontFamily: "Inter_500Medium", fontSize: 12, color: "#D8E7F7" },
   temperaturaLinha: {
@@ -353,30 +529,38 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
+  tituloPainel: {
+    marginTop: 8,
+    marginBottom: 8,
+    paddingTop: 2,
+    paddingBottom: 2,
+  },
   titulo: { color: "#F6F8FC", fontFamily: "Inter_700Bold", fontSize: 16 },
-  previsoes: { gap: 7, paddingRight: 2 },
+  previsoes: { gap: 8, paddingRight: 2 },
   previsao: {
-    width: 92,
-    minHeight: 78,
-    padding: 8,
+    width: 74,
+    minHeight: 96,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 4,
-    borderRadius: 15,
-    backgroundColor: "#121C2B",
+    gap: 6,
+    borderRadius: 16,
+    backgroundColor: "#0F1826",
     borderWidth: 1,
-    borderColor: "#243044",
+    borderColor: "#2A3850",
   },
-  agora: { width: 58, backgroundColor: "#337FC4", borderColor: "#337FC4" },
+  agora: { backgroundColor: "#337FC4", borderColor: "#5AA0E0" },
   previsaoTempo: {
     color: "#C4D4E8",
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: "Inter_500Medium",
     textAlign: "center",
   },
+  previsaoTempoAgora: { color: "#FFFFFF", fontFamily: "Inter_700Bold" },
   previsaoValor: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: "Inter_700Bold",
   },
   previsaoCondicao: {
@@ -431,6 +615,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#253147",
   },
+  imagemInstrumento: { width: 30, height: 30 },
   mostrador: {
     flex: 1,
     borderRadius: 999,
