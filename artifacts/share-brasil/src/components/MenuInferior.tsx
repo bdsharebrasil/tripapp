@@ -60,7 +60,7 @@ function Item({
   onPress: () => void;
 }) {
   const { width } = useWindowDimensions();
-  const compacto = width < 380;
+  const compacto = width < 350;
   const anim = useRef(new Animated.Value(ativo ? 1 : 0)).current;
   const [larguraTexto, setLarguraTexto] = useState(0);
 
