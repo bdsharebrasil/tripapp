@@ -29,11 +29,12 @@ const CORES = {
 };
 
 const ORDEM_ROTAS = [
-  "index",
   "diario",
   "plano-voo",
+  "index",
   "financeiro",
   "manutencao",
+  "perfil",
 ] as const;
 
 const itens: Record<string, { titulo: string; icone: Icone }> = {
@@ -42,6 +43,7 @@ const itens: Record<string, { titulo: string; icone: Icone }> = {
   "plano-voo": { titulo: "Plano", icone: "map" },
   financeiro: { titulo: "Financeiro", icone: "wallet" },
   manutencao: { titulo: "CTM", icone: "tool" },
+  perfil: { titulo: "Perfil", icone: "user" },
 };
 
 function Item({
@@ -78,11 +80,14 @@ function Item({
 
   const larguraLabel = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, compacto ? 0 : Math.min(larguraTexto, 76)],
+    outputRange: [
+      0,
+      destaqueHome ? 0 : compacto ? 0 : Math.min(larguraTexto, 76),
+    ],
   });
   const margemLabel = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, compacto ? 0 : 6],
+    outputRange: [0, destaqueHome || compacto ? 0 : 6],
   });
   const paddingPilula = anim.interpolate({
     inputRange: [0, 1],
@@ -90,10 +95,7 @@ function Item({
   });
   const fundoPilula = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [
-      CORES.pilulaOculta,
-      CORES.pilula,
-    ],
+    outputRange: [CORES.pilulaOculta, CORES.pilula],
   });
   const escalaPilula = anim.interpolate({
     inputRange: [0, 1],
@@ -107,7 +109,7 @@ function Item({
     inputRange: [0, 0.4, 1],
     outputRange: [0, 0, 1],
   });
-  const corDestaqueHome = false;
+  const corDestaqueHome = destaqueHome;
   const corIcone = ativo
     ? corDestaqueHome
       ? "#FFFFFF"
@@ -138,22 +140,24 @@ function Item({
       <Animated.View
         style={[
           s.pilula,
-          corDestaqueHome && s.pilulaHomeAtiva,
+          destaqueHome && s.pilulaHome,
+          destaqueHome && ativo && s.pilulaHomeAtiva,
           {
-            backgroundColor: fundoPilula,
-            paddingHorizontal: paddingPilula,
-            transform: [
-              { translateY: elevacaoHome },
-              { scale: escalaPilula },
-            ],
+            backgroundColor: destaqueHome
+              ? ativo
+                ? CORES.homeAtivo
+                : "#1E2841"
+              : fundoPilula,
+            paddingHorizontal: destaqueHome ? 0 : paddingPilula,
+            transform: [{ translateY: elevacaoHome }, { scale: escalaPilula }],
           },
         ]}
       >
         <Icon
           name={icone}
-          size={22}
+          size={destaqueHome ? 24 : 22}
           strokeWidth={ativo ? 2.4 : 2}
-          color={corIcone}
+          color={destaqueHome ? "#FFFFFF" : corIcone}
         />
         <Animated.View
           style={[
@@ -167,8 +171,8 @@ function Item({
               s.label,
               {
                 width: larguraTexto,
-                opacity: opacidadeLabel,
-                color: corDestaqueHome ? "#FFFFFF" : CORES.textoAtivo,
+                opacity: destaqueHome ? 0 : opacidadeLabel,
+                color: CORES.textoAtivo,
               },
             ]}
           >
@@ -196,8 +200,12 @@ export function MenuInferiorGlobal() {
       "reduceMotionChanged",
       setReduzir,
     );
-    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboard(true));
-    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(false));
+    const show = Keyboard.addListener("keyboardDidShow", () =>
+      setKeyboard(true),
+    );
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setKeyboard(false),
+    );
     return () => {
       active = false;
       motion.remove();
@@ -214,14 +222,19 @@ export function MenuInferiorGlobal() {
     .find((segment) => Boolean(itens[String(segment)]));
   let selected = "";
   if (raiz === "(tabs)") {
-    selected = segunda
-      ? String(segunda)
-      : segments.length === 1
-        ? "index"
-        : "";
-  } else if (["diario-bordo", "novo-lancamento", "relatorio-viagem", "relatorio-voo"].includes(raiz)) {
+    selected = segunda ? String(segunda) : segments.length === 1 ? "index" : "";
+  } else if (
+    [
+      "diario-bordo",
+      "novo-lancamento",
+      "relatorio-viagem",
+      "relatorio-voo",
+    ].includes(raiz)
+  ) {
     selected = "diario";
-  } else if (["plano-voo", "preparacao-plano", "consulta-aerodromo"].includes(raiz)) {
+  } else if (
+    ["plano-voo", "preparacao-plano", "consulta-aerodromo"].includes(raiz)
+  ) {
     selected = "plano-voo";
   } else if (raiz === "manutencao") {
     selected = "manutencao";
@@ -360,14 +373,29 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  pilulaHomeAtiva: {
-    borderWidth: 1,
-    borderColor: "#285DBB",
+  pilulaHome: {
+    width: 52,
+    height: 52,
+    marginTop: -18,
+    borderRadius: 26,
+    backgroundColor: CORES.homeAtivo,
+    borderWidth: 4,
+    borderColor: CORES.barra,
     shadowColor: "#000000",
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 7,
+    shadowOpacity: 0.32,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 9,
+  },
+  pilulaHomeAtiva: {
+    backgroundColor: CORES.homeAtivo,
+    borderWidth: 4,
+    borderColor: "#79A9FF",
+    shadowColor: "#000000",
+    shadowOpacity: 0.38,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 11,
   },
   labelWrap: {
     overflow: "hidden",

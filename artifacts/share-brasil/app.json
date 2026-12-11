@@ -7,14 +7,14 @@
     "newArchEnabled": true,
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "share-brasil",
+    "scheme": "sharebrasil.app",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.sharebrasil.tripshare"
+      "bundleIdentifier": "app.sharebrasil.tripshare"
     },
     "android": {
-      "package": "com.sharebrasil.tripshare",
+      "package": "app.sharebrasil.tripshare",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
@@ -54,7 +54,11 @@
         {
           "photosPermission": "Permitir que o Trip Share acesse suas fotos para atualizar a foto do perfil."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -69,7 +73,7 @@
       "policy": "appVersion"
     },
     "updates": {
-    "url": "https://u.expo.dev/94f01a20-133c-4c20-9597-fa34aeacd87e"
+      "url": "https://u.expo.dev/94f01a20-133c-4c20-9597-fa34aeacd87e"
     }
   }
 }

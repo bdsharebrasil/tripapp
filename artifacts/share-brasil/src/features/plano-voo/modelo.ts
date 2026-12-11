@@ -114,6 +114,14 @@ export type Clima = {
   loc?: string;
   metar?: string;
   taf?: string;
+  temperature_c?: number;
+  qnh_hpa?: number;
+  wind?: {
+    direction_deg?: number;
+    speed_kt?: number;
+    gust_kt?: number | null;
+    variable?: boolean;
+  };
   source?: string;
   error?: string;
 };
@@ -963,10 +971,37 @@ export async function buscarClima(icao: string): Promise<Clima> {
     const metar = registro.metar ?? registro.METAR;
     const taf = registro.taf ?? registro.TAF;
     if (metar != null || taf != null) {
+      const ventoRegistro = objeto(registro.wind);
       return {
         loc: String(registro.loc ?? registro.icao ?? icao),
         metar: metar == null ? undefined : String(metar),
         taf: taf == null ? undefined : String(taf),
+        temperature_c:
+          typeof registro.temperature_c === "number"
+            ? registro.temperature_c
+            : undefined,
+        qnh_hpa:
+          typeof registro.qnh_hpa === "number" ? registro.qnh_hpa : undefined,
+        wind: ventoRegistro
+          ? {
+              direction_deg:
+                typeof ventoRegistro.direction_deg === "number"
+                  ? ventoRegistro.direction_deg
+                  : undefined,
+              speed_kt:
+                typeof ventoRegistro.speed_kt === "number"
+                  ? ventoRegistro.speed_kt
+                  : undefined,
+              gust_kt:
+                typeof ventoRegistro.gust_kt === "number"
+                  ? ventoRegistro.gust_kt
+                  : null,
+              variable:
+                typeof ventoRegistro.variable === "boolean"
+                  ? ventoRegistro.variable
+                  : undefined,
+            }
+          : undefined,
         source: registro.source == null ? undefined : String(registro.source),
         error: registro.error == null ? undefined : String(registro.error),
       };

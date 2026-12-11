@@ -43,8 +43,8 @@ test("checklist de aeronave usa as quatro seções operacionais", async () => {
 
 test("dependências Expo SDK 58 de PDF estão alinhadas ao lockfile", () => {
   const pack = JSON.parse(packageFile);
-  assert.equal(pack.dependencies["expo-file-system"], "~58.0.14");
-  assert.equal(pack.dependencies["expo-sharing"], "~58.0.23");
-  assert.match(lockfile, /expo-sharing@58\.0\.23/);
-  assert.match(lockfile, /expo-file-system@58\.0\.14/);
+  assert.equal(pack.dependencies["expo-file-system"], "~58.0.17");
+  assert.equal(pack.dependencies["expo-sharing"], "~58.0.24");
+  assert.match(lockfile, /expo-sharing@58\.0\.24/);
+  assert.match(lockfile, /expo-file-system@58\.0\.17/);
 });
