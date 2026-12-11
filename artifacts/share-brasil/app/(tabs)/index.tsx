@@ -18,7 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { PerfilCompleto, hoje } from "@/src/lib/perfil";
 import { Avatar } from "@/src/components/Avatar";
-import { FotoAeronave } from "@/src/components/FotoAeronave";
+import { CardAgendamento, selecionarAgendamentos } from "@/src/components/CardAgendamento";
 import {
   ErroConsulta,
   Icon,
@@ -26,7 +26,6 @@ import {
   tema,
   type Icone,
 } from "@/src/components/ui";
-import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
 import { aerodromoMaisProximo } from "@/src/lib/aerodromos-proximos";
 import {
   buscarAerodromoRotaer,
@@ -470,21 +469,7 @@ export default function HomeScreen() {
   const hojeIso = hoje();
   const fimSemana = isoLocal(new Date(Date.now() + 7 * 86400000));
 
-  const relevantes = (voos || [])
-    .filter((v) => {
-      const status = normalizarStatus(v.status);
-      return (
-        EM_OPERACAO.has(status) ||
-        (dataDo(v) >= hojeIso && CONFIRMADOS.has(status))
-      );
-    })
-    .sort((a, b) => {
-      const aAtivo = EM_OPERACAO.has(normalizarStatus(a.status));
-      const bAtivo = EM_OPERACAO.has(normalizarStatus(b.status));
-      if (aAtivo !== bAtivo) return aAtivo ? -1 : 1;
-      const partida = (v: Voo) => `${dataDo(v)} ${horarioDo(v) ?? ""}`;
-      return partida(a).localeCompare(partida(b));
-    });
+  const relevantes = selecionarAgendamentos(voos || [], hojeIso);
 
   const filtrados = relevantes.filter((v) => {
     if (EM_OPERACAO.has(normalizarStatus(v.status))) return true;
@@ -615,22 +600,6 @@ export default function HomeScreen() {
   };
 
   const proximo: Voo | undefined = relevantes[0];
-  const proximoAtivo =
-    !!proximo && EM_OPERACAO.has(normalizarStatus(proximo.status));
-  const contagem = proximo && !proximoAtivo ? tempoParaPartida(proximo) : null;
-  const fotoAeronave = obterImagemAeronave(proximo);
-  const matriculaProximo =
-    proximo?.matricula_registro || proximo?.aeronave?.matricula || "PR-SHB";
-  const modeloProximo =
-    proximo?.aeronave_modelo || proximo?.aeronave?.modelo || proximo?.modelo;
-
-  const kicker = proximoAtivo
-    ? "EM OPERAÇÃO"
-    : contagem
-      ? `PRÓXIMO VOO · EM ${contagem}`
-      : "PRÓXIMO VOO";
-
-  const corStatusSuave = "rgba(111, 207, 151, 0.14)";
 
   return (
     <SafeAreaView
@@ -700,6 +669,9 @@ export default function HomeScreen() {
             </View>
           </View>
 
+          {proximo && (
+            <CardAgendamento voo={proximo} onPress={() => router.push({ pathname: "/(tabs)/agenda", params: { vooId: proximo.id } })} />
+          )}
           {!dashboardLivre && (
             <View style={s.chips}>
               {PERIODOS.map((op) => {
@@ -736,137 +708,6 @@ export default function HomeScreen() {
               previsaoDiaria={previsaoDiaria}
             />
           </>
-
-          {proximo && (
-            <View style={s.hero}>
-              <View style={s.heroBgFallback}>
-                <Image
-                  source={LOGO}
-                  resizeMode="contain"
-                  style={s.heroBgLogoFallback}
-                />
-              </View>
-              {!!fotoAeronave && (
-                <FotoAeronave
-                  uri={fotoAeronave}
-                  style={s.heroBgImagem}
-                  accessibilityLabel={`Foto da aeronave ${matriculaProximo}`}
-                />
-              )}
-              <View pointerEvents="none" style={s.heroOverlayBase} />
-              <View pointerEvents="none" style={s.heroOverlayInferior} />
-              <Toque
-                accessibilityRole="button"
-                accessibilityLabel={`Abrir voo ${proximo.numero_voo || ""}`}
-                onPress={() =>
-                  router.push({
-                    pathname: "/(tabs)/agenda",
-                    params: { vooId: proximo.id },
-                  })
-                }
-                style={s.heroTopo}
-              >
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text style={s.kicker} numberOfLines={1}>
-                    {kicker}
-                  </Text>
-                  <Text style={s.matricula} numberOfLines={1}>
-                    {matriculaProximo}
-                  </Text>
-                  {!!modeloProximo && (
-                    <Text style={s.modelo} numberOfLines={1}>
-                      {modeloProximo}
-                    </Text>
-                  )}
-                </View>
-
-                <View
-                  style={[s.pillStatus, { backgroundColor: corStatusSuave }]}
-                >
-                  <Text style={[s.pillStatusTexto, { color: tema.verde }]}>
-                    {rotuloStatus(proximo.status).toUpperCase()}
-                  </Text>
-                </View>
-              </Toque>
-
-              <View style={s.dataVoo}>
-                <Text style={s.dataVooRotulo}>DATA DO VOO</Text>
-                <Text style={s.dataVooValor}>
-                  {dataEmDestaque(proximo.data_agendada)}
-                </Text>
-              </View>
-
-              <View style={s.rota}>
-                <View>
-                  <Text style={s.aeroporto}>{proximo.origem || "—"}</Text>
-                  {!!proximo.origem_cidade && (
-                    <Text style={s.aeroportoSub} numberOfLines={1}>
-                      {proximo.origem_cidade}
-                    </Text>
-                  )}
-                  <Text style={s.horaRota}>
-                    {horarioDo(proximo) ? `${horarioDo(proximo)} LT` : "--:--"}
-                  </Text>
-                </View>
-
-                <View style={s.trilha}>
-                  <View style={s.pontoRota} />
-                  <View style={s.linhaPontilhada} />
-                  <Icon name="airplane" size={18} color={tema.destaque} />
-                  <View style={s.linhaPontilhada} />
-                  <View style={s.pontoRota} />
-                </View>
-
-                <View style={{ alignItems: "flex-end" }}>
-                  <Text style={s.aeroporto}>{proximo.destino || "—"}</Text>
-                  <Text style={s.aeroportoSub} numberOfLines={1}>
-                    {proximo.destino_cidade || "Destino"}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={s.resumoVoo}>
-                <View style={s.resumoItem}>
-                  <Text style={s.resumoRotulo}>SOLICITAÇÃO</Text>
-                  <Text style={s.resumoValor} numberOfLines={1}>
-                    {identificadorSolicitacao(proximo.id)}
-                  </Text>
-                </View>
-                <View style={s.resumoItem}>
-                  <Text style={s.resumoRotulo}>PAX</Text>
-                  <Text style={s.resumoValor}>
-                    {proximo.numero_passageiros ?? "—"}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={s.heroAcoes}>
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel="Abrir plano de voo"
-                  onPress={() => router.push("/(tabs)/plano-voo")}
-                  style={s.botaoPlano}
-                >
-                  <Icon name="navigation" size={16} color={tema.texto} />
-                  <Text style={s.botaoPlanoTexto}>Plano de voo</Text>
-                </Toque>
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ver detalhes do voo ${proximo.numero_voo || ""}`}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/(tabs)/agenda",
-                      params: { vooId: proximo.id },
-                    })
-                  }
-                  style={s.botaoDetalhes}
-                >
-                  <Text style={s.botaoDetalhesTexto}>Ver detalhes</Text>
-                  <Icon name="chevron-right" size={18} color="#FFFFFF" />
-                </Toque>
-              </View>
-            </View>
-          )}
 
           <View style={s.secaoLinha}>
             <Text style={s.secaoTitulo}>Atalhos</Text>
