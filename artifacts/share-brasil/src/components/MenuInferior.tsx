@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, Toque, type Icone } from "./ui";
@@ -18,7 +19,7 @@ type Props = Parameters<
 >[0];
 
 const CORES = {
-  barra: "#0E1424",
+  barra: "#111B2B",
   borda: "rgba(255, 255, 255, 0.10)",
   pilula: "#FFFFFF",
   pilulaOculta: "rgba(255, 255, 255, 0)",
@@ -28,19 +29,19 @@ const CORES = {
 };
 
 const ORDEM_ROTAS = [
-  "agenda",
-  "diario",
   "index",
+  "diario",
   "plano-voo",
-  "perfil",
+  "financeiro",
+  "manutencao",
 ] as const;
 
 const itens: Record<string, { titulo: string; icone: Icone }> = {
-  agenda: { titulo: "Voos", icone: "airplane" },
-  diario: { titulo: "Diário", icone: "file-text" },
   index: { titulo: "Início", icone: "home" },
-  "plano-voo": { titulo: "Plano", icone: "navigation" },
-  perfil: { titulo: "Perfil", icone: "user" },
+  diario: { titulo: "Diário", icone: "book-open" },
+  "plano-voo": { titulo: "Plano", icone: "map" },
+  financeiro: { titulo: "Financeiro", icone: "wallet" },
+  manutencao: { titulo: "CTM", icone: "tool" },
 };
 
 function Item({
@@ -58,6 +59,8 @@ function Item({
   reduzir: boolean;
   onPress: () => void;
 }) {
+  const { width } = useWindowDimensions();
+  const compacto = width < 350;
   const anim = useRef(new Animated.Value(ativo ? 1 : 0)).current;
   const [larguraTexto, setLarguraTexto] = useState(0);
 
@@ -75,36 +78,36 @@ function Item({
 
   const larguraLabel = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, larguraTexto],
+    outputRange: [0, compacto ? 0 : Math.min(larguraTexto, 76)],
   });
   const margemLabel = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 8],
+    outputRange: [0, compacto ? 0 : 6],
   });
   const paddingPilula = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [11, 18],
+    outputRange: [10, 12],
   });
   const fundoPilula = anim.interpolate({
     inputRange: [0, 1],
     outputRange: [
       CORES.pilulaOculta,
-      destaqueHome ? CORES.homeAtivo : CORES.pilula,
+      CORES.pilula,
     ],
   });
   const escalaPilula = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, destaqueHome ? 1.08 : 1],
+    outputRange: [1, 1],
   });
   const elevacaoHome = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, destaqueHome ? -5 : 0],
+    outputRange: [0, 0],
   });
   const opacidadeLabel = anim.interpolate({
     inputRange: [0, 0.4, 1],
     outputRange: [0, 0, 1],
   });
-  const corDestaqueHome = destaqueHome && ativo;
+  const corDestaqueHome = false;
   const corIcone = ativo
     ? corDestaqueHome
       ? "#FFFFFF"
@@ -218,8 +221,10 @@ export function MenuInferiorGlobal() {
         : "";
   } else if (["diario-bordo", "novo-lancamento", "relatorio-viagem", "relatorio-voo"].includes(raiz)) {
     selected = "diario";
-  } else if (raiz === "plano-voo") {
+  } else if (["plano-voo", "preparacao-plano", "consulta-aerodromo"].includes(raiz)) {
     selected = "plano-voo";
+  } else if (raiz === "manutencao") {
+    selected = "manutencao";
   } else if (["perfil", "minhas-horas", "ferias"].includes(raiz)) {
     selected = "perfil";
   } else if (raiz === "agenda" || raiz === "criar-agendamento") {
@@ -324,8 +329,8 @@ export function MenuInferior({ state }: Props) {
 const s = StyleSheet.create({
   bar: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 12,
+    right: 12,
     padding: 8,
     borderRadius: 999,
     backgroundColor: CORES.barra,
@@ -348,7 +353,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   pilula: {
-    height: 44,
+    height: 46,
     minWidth: 44,
     borderRadius: 999,
     flexDirection: "row",
