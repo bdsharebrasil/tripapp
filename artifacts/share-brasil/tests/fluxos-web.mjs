@@ -82,20 +82,17 @@ try {
   const text = () => document.body.textContent;
   await waitFor(
     () =>
-      text().includes("PRÓXIMO VOO") &&
+      text().includes("PRÓXIMO AGENDAMENTO") &&
       text().includes("QA-TESTE") &&
-      text().includes("Cheyenne II"),
+      text().includes("Confirmado"),
     "dashboard Expo autenticado",
     document,
   );
-  await waitFor(() => text().includes("DATA DO VOO"), "data do voo", document);
+  await waitFor(() => /DATA\d{2}\/\d{2}\/\d{4}/.test(text()), "data do voo", document);
 
-  assert.match(
-    text(),
-    /DATA DO VOO\d{2} (JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ) \d{4}/,
-  );
+  assert.match(text(), /DATA\d{2}\/\d{2}\/\d{4}/);
   assert.ok(text().includes("SBCY") && text().includes("SBBR"));
-  assert.ok(text().includes("SOL-QAVOO"));
+  assert.ok(text().includes("PREVISTO · UTC12:00"));
   assert.ok(text().includes("PAX4"));
   assert.ok(!text().includes("METAR"));
   const respostas = [...dom.window.qaResponses];

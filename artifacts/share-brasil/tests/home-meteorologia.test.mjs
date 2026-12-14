@@ -79,7 +79,7 @@ test("previsão diária resume dia, temperatura TX e ícone sem detalhes extras"
   const dias = lerPrevisaoDiaria(
     "TAF SBMT 111200Z 1112/1124 30010KT CAVOK TX30/1117Z TN22/1124Z",
   );
-  assert.deepEqual(dias, [{ dia: "11", temperatura: 30, icone: "sun" }]);
+  assert.deepEqual(dias, [{ dia: "11", temperatura: 30, codigo: "clear-day" }]);
 });
 test("previsão diária não inventa temperatura quando o TAF não publica TX/TN", () => {
   assert.deepEqual(

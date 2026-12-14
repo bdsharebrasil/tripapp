@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const [pdf, agenda, preparacao, packageFile, lockfile, files] =
+const [pdf, agenda, preparacao, checklist, packageFile, lockfile, files] =
   await Promise.all([
     readFile(new URL("src/lib/briefing-pdf.ts", root), "utf8"),
     readFile(new URL("app/(tabs)/agenda.tsx", root), "utf8"),
     readFile(new URL("app/preparacao-voo.tsx", root), "utf8"),
+    readFile(new URL("src/features/checklist/PreparacaoChecklist.tsx", root), "utf8"),
     readFile(new URL("package.json", root), "utf8"),
     readFile(new URL("../../pnpm-lock.yaml", root), "utf8"),
     readFile(new URL("src/lib/arquivo-privado.ts", root), "utf8"),
@@ -26,8 +27,9 @@ test("briefing usa download autenticado, valida PDF e limpa a cópia temporária
 
 test("agenda e checklist oferecem briefing da versão recebida pelo Worker", () => {
   assert.match(agenda, /abrirBriefingPdf\(\s*voo\.id,\s*snapshot\.versao/);
-  assert.match(preparacao, /abrirBriefingPdf\(\s*id,\s*snapshot\.versao/);
-  assert.match(preparacao, /if \(dirty\)/);
+  assert.match(preparacao, /<PreparacaoChecklist\s+key=\{id\}\s+id=\{id\s*\|\|\s*""\}\s*\/>/);
+  assert.match(checklist, /if \(dirty\)/);
+  assert.match(checklist, /abrirBriefingPdf\(\s*id,\s*snapshot\.versao/);
 });
 
 test("checklist de aeronave usa as quatro seções operacionais", async () => {
