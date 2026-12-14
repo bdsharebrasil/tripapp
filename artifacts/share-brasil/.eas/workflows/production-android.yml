@@ -1,0 +1,56 @@
+name: Android production release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "artifacts/share-brasil/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+
+jobs:
+  fingerprint:
+    name: Calculate Android fingerprint
+    type: fingerprint
+    environment: production
+    env:
+      EXPO_PUBLIC_API_URL: https://api.share-brasil.com
+      EXPO_PUBLIC_SUPABASE_URL: https://jilmlmdgeyzubylncpjy.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_7xFUuqzVjAb5LA22UN0S
+
+  get_android_build:
+    name: Find production Android build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      profile: production
+      channel: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build_android:
+    name: Build Android AAB when native runtime changes
+    needs: [get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: production
+      message: "Production build for a new Android fingerprint"
+
+  publish_android_update:
+    name: Publish OTA update to production
+    needs: [get_android_build]
+    if: ${{ needs.get_android_build.outputs.build_id }}
+    type: update
+    environment: production
+    env:
+      EXPO_PUBLIC_API_URL: https://api.share-brasil.com
+      EXPO_PUBLIC_SUPABASE_URL: https://jilmlmdgeyzubylncpjy.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_7xFUuqzVjAb5LA22UN0S
+    params:
+      platform: android
+      channel: production
