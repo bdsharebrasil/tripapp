@@ -66,14 +66,14 @@
     },
     "extra": {
       "eas": {
-        "projectId": "94f01a20-133c-4c20-9597-fa34aeacd87e"
+        "projectId": "4eb26648-ad99-458b-8ce2-d919f27bb530"
       }
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/94f01a20-133c-4c20-9597-fa34aeacd87e"
+      "url": "https://u.expo.dev/4eb26648-ad99-458b-8ce2-d919f27bb530"
     }
   }
 }
