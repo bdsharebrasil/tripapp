@@ -8,7 +8,15 @@ export type VooAgendado = {
   origem_cidade?: string; destino_cidade?: string; data_agendada?: string;
   horario_previsto_agendamento?: string; matricula_registro?: string;
   modelo?: string; aeronave_modelo?: string; status?: string;
-  numero_passageiros?: number | null; aeronave?: { matricula?: string; modelo?: string } | null;
+  numero_passageiros?: number | null;
+  url_imagem?: string | null; aeronave_url_imagem?: string | null;
+  foto_aeronave?: string | null; aeronave_foto_url?: string | null;
+  imagem_aeronave?: string | null;
+  aeronave?: {
+    matricula?: string; modelo?: string;
+    url_imagem?: string | null; image_url?: string | null;
+    foto_url?: string | null; imagem_url?: string | null;
+  } | null;
 };
 const norm = (v?: string) => (v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase().replace(/[\s-]+/g, "_");
 const ativos = new Set(["EM_SOLO","EM_ROTA","EM_VOO","DECOLADO","ACIONADO","POUSADO","EM_OPERACAO","JORNADA_ENCERRADA"]);
