@@ -28,8 +28,6 @@ import { lerMetar, lerPrevisaoDiaria } from "./meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
 import type { PrevisaoDia } from "./previsaoDiaria";
 
-const QNH_IMAGEM = require("@/assets/images/qnh-velocimetro.webp");
-
 export function FundoMeteorologia() {
   return (
     <View
@@ -411,7 +409,7 @@ export function PainelMeteorologia({
           legenda="VISIBILIDADE"
         />
         <Instrumento
-          imagem={QNH_IMAGEM}
+          icone="gauge"
           cor="#C5B3FF"
           valor={qnh ?? "—"}
           unidade="hPa"
