@@ -188,6 +188,16 @@ const ATALHOS: {
 ];
 
 const ATALHOS_INICIAIS = ["diario", "plano", "despesas", "financeiro"];
+const CORES_ATALHO: Record<string, readonly [string, string]> = {
+  diario: ["#78B8FF", "#2864CD"],
+  plano: ["#4EE0CF", "#0D746F"],
+  agenda: ["#B9A3FF", "#7546C7"],
+  despesas: ["#FFB27A", "#E45A18"],
+  financeiro: ["#7EE6B3", "#0E885B"],
+  manutencao: ["#FFA994", "#BE3820"],
+  ferias: ["#FFE074", "#BF7410"],
+  perfil: ["#81D9FF", "#2E718E"],
+};
 const MENUS: { titulo: string; icone: Icone; path: Href }[] = [
   { titulo: "Início", icone: "home", path: "/(tabs)" },
   { titulo: "Meus voos", icone: "airplane", path: "/(tabs)/agenda" },
@@ -736,12 +746,34 @@ export default function HomeScreen() {
                   onPress={() => router.push(a.path)}
                   style={s.atalhoItem}
                 >
-                  <View style={s.atalhoTile}>
+                  <View
+                    style={[
+                      s.atalhoTile,
+                      { shadowColor: CORES_ATALHO[a.id][1] },
+                    ]}
+                  >
                     <LinearGradient
-                      colors={["#FFFFFF35", a.corSuave, "#111A27"]}
+                      colors={CORES_ATALHO[a.id]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 0.92, y: 1 }}
                       style={StyleSheet.absoluteFill}
                     />
-                    <Icon name={a.icone} size={28} color="#F2F6FC" />
+                    <LinearGradient
+                      colors={[
+                        "rgba(255, 255, 255, 0.56)",
+                        "rgba(255, 255, 255, 0.14)",
+                        "rgba(255, 255, 255, 0)",
+                      ]}
+                      locations={[0, 0.38, 1]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                      pointerEvents="none"
+                    />
+                    <View style={s.atalhoGlow} pointerEvents="none" />
+                    <View style={s.atalhoIconeWrap}>
+                      <Icon name={a.icone} size={28} color="#FFFFFF" />
+                    </View>
                   </View>
 
                   <Text style={s.atalhoRotulo}>{a.rotulo}</Text>
@@ -1511,32 +1543,39 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: "#3171D8",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
-    borderTopColor: "rgba(255, 255, 255, 0.42)",
-    borderLeftColor: "rgba(255, 255, 255, 0.24)",
-    shadowColor: "#000000",
+    borderColor: "rgba(255, 255, 255, 0.42)",
+    borderTopColor: "rgba(255, 255, 255, 0.78)",
+    borderLeftColor: "rgba(255, 255, 255, 0.58)",
+    shadowColor: "#2864CD",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    elevation: 7,
   },
   atalhoGlow: {
     position: "absolute",
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    top: -18,
+    left: 10,
+    width: 66,
+    height: 34,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.24)",
+    transform: [{ rotate: "-18deg" }],
     zIndex: 1,
   },
   atalhoIconeWrap: {
     position: "relative",
     zIndex: 2,
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 46,
+    height: 46,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.28)",
   },
   atalhoRotulo: {
     marginTop: 8,
