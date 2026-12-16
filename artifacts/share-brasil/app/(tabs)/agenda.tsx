@@ -33,7 +33,8 @@ import {
   Toque,
   type Icone,
 } from "@/src/components/ui";
-import { CardAgendamento, selecionarAgendamentos, ultimosVoosMes, vooEncerrado } from "@/src/components/CardAgendamento";
+import { CardAgendamento, selecionarAgendamentos, vooEncerrado } from "@/src/components/CardAgendamento";
+import { solicitacaoConcluida, ultimasSolicitacoesConcluidas } from "@/src/features/agenda/modelo";
 import { PreparacaoChecklist } from "@/src/features/checklist/PreparacaoChecklist";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
 import { apiFetch } from "@/src/lib/api";
@@ -55,6 +56,33 @@ type Flight = {
   matricula_registro?: string;
   modelo?: string;
   status?: string;
+  status_voo?: string;
+  situacao_voo?: string;
+  situacao?: string;
+  concluido?: boolean;
+  finalizado?: boolean;
+  concluido_em?: string | null;
+  finalizado_em?: string | null;
+  encerrado_em?: string | null;
+  socio_nome?: string | null;
+  cliente_razao_social?: string | null;
+  piloto_id?: string | null;
+  copiloto_id?: string | null;
+  piloto_nome?: string | null;
+  copiloto_nome?: string | null;
+  perna_atual_origem?: string | null;
+  perna_atual_destino?: string | null;
+  perna_atual_horario_dep?: string | null;
+  perna_atual_horario_pouso?: string | null;
+  perna_atual_horario_corte?: string | null;
+  perna_atual?: {
+    origem?: string | null;
+    destino?: string | null;
+    horario_dep?: string | null;
+    horario_pouso?: string | null;
+    horario_corte?: string | null;
+  } | null;
+  horario_previsto_pouso?: string | null;
   solicitacao_id?: string;
   numero_passageiros?: number | null;
   aeronave_id?: string | null;
@@ -313,58 +341,8 @@ function getStatusBadge(status?: string) {
   };
 }
 
-function CardVooItem({
-  voo,
-  onPress,
-  isNextFlight = false,
-}: {
-  voo: Flight;
-  onPress?: () => void;
-  isNextFlight?: boolean;
-}) {
-  const badge = getStatusBadge(voo.status);
-  const horaZ = hhmm(voo.horario_previsto_agendamento);
-
-  const content = (
-    <View style={[s.scheduledFlightCard, isNextFlight && s.scheduledFlightNext]}>
-      <View style={s.scheduledFlightIcon}>
-        <Icon name="airplane" size={19} color={CORES.ciano} />
-      </View>
-      <View style={s.scheduledFlightDivider} />
-      <View style={s.scheduledFlightInfo}>
-        <Text numberOfLines={1} style={s.scheduledFlightRoute}>
-          {horaZ ? `${horaZ} — ` : ""}
-          {voo.origem || "----"} → {voo.destino || "----"}
-        </Text>
-        <View style={s.scheduledFlightMeta}>
-          <Text numberOfLines={1} style={s.scheduledFlightRegistration}>
-            {voo.matricula_registro || voo.modelo || voo.numero_voo || "Aeronave"}
-          </Text>
-          <View style={s.scheduledFlightDot} />
-          <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
-            <Text style={[s.statusBadgeText, { color: badge.color }]}>
-              {isNextFlight ? "Próximo" : badge.label}
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View style={s.scheduledFlightArrow}>
-        <Icon name="chevron-right" size={17} color={CORES.textoSecundario} />
-      </View>
-    </View>
-  );
-
-  if (!onPress) return content;
-  return (
-    <Toque
-      accessibilityRole="button"
-      accessibilityLabel={`Detalhes do voo ${voo.numero_voo || voo.origem || ""}`}
-      onPress={onPress}
-      style={s.flightRowTouch}
-    >
-      {content}
-    </Toque>
-  );
+function CardVooItem({ voo, onPress }: { voo: Flight; onPress: () => void }) {
+  return <CardAgendamento voo={voo} onPress={onPress} detalhado />;
 }
 
 function CardVooDetalhe({
@@ -655,7 +633,9 @@ export default function AgendaScreen() {
       if (filter === "aprovados") return STATUS_APROVADOS.has(status);
       if (filter === "historico")
         return Boolean(flightDate) && flightDate < today();
-      return selectedDate ? true : !vooEncerrado(f);
+      return selectedDate
+        ? true
+        : !vooEncerrado(f) && !solicitacaoConcluida(f);
     })
     .filter((f) => {
       if (!searchText.trim()) return true;
@@ -678,22 +658,31 @@ export default function AgendaScreen() {
         : String(a.data_agendada).localeCompare(String(b.data_agendada)),
     );
 
-  const nextFlightId =
-    filter === "historico"
-      ? null
-      : visible.find(
-          (flight) =>
-            String(flight.data_agendada || "").slice(0, 10) >= today() &&
-            !isClosedStatus(flight.status),
-        )?.id;
-
   const upcomingFlights = selecionarAgendamentos(flights, today());
-  const nextFlight = upcomingFlights[0];
-  const recentFlights = ultimosVoosMes(flights, calendarMonth, today());
+  const nextFlight = upcomingFlights.find(
+    (flight) =>
+      !vooEncerrado(flight) && !solicitacaoConcluida(flight),
+  );
+  const recentFlights = ultimasSolicitacoesConcluidas(flights);
   const defaultView = filter === "todos" && !searchText.trim();
-  const showRecent = defaultView && !!selectedDate && (!visible.length || selectedDate === today() && !nextFlight);
-  const listedFlights = showRecent ? recentFlights : visible.filter(f => !(defaultView && f.id === nextFlight?.id));
-  
+  const hasScheduledOnDate = visible.some(
+    (flight) =>
+      !vooEncerrado(flight) && !solicitacaoConcluida(flight),
+  );
+  const showRecent = defaultView && !!selectedDate && !hasScheduledOnDate;
+  const nextFlightForSelection =
+    defaultView &&
+    nextFlight &&
+    (!selectedDate ||
+      String(nextFlight.data_agendada || "").slice(0, 10) === selectedDate)
+      ? nextFlight
+      : undefined;
+  const listedFlights = showRecent
+    ? recentFlights
+    : visible.filter(
+        (flight) => !(defaultView && flight.id === nextFlightForSelection?.id),
+      );
+
   const monthDate = new Date(`${calendarMonth}-01T12:00:00`);
   const monthDayCount = new Date(
     monthDate.getFullYear(),
@@ -711,12 +700,12 @@ export default function AgendaScreen() {
   ];
 
   const dateAnchor = new Date(`${selectedDate || today()}T12:00:00`);
-  const calendarDays = Array.from({ length: 7 }, (_, index) =>
+  const calendarDays = Array.from({ length: 5 }, (_, index) =>
     dateKey(
       new Date(
         dateAnchor.getFullYear(),
         dateAnchor.getMonth(),
-        dateAnchor.getDate() + index - (dateAnchor.getDay() + 6) % 7,
+        dateAnchor.getDate() + index - 2,
         12,
       ),
     ),
@@ -835,54 +824,9 @@ export default function AgendaScreen() {
                 />
               )}
 
-              {nextFlight && (
-                <CardAgendamento voo={nextFlight} onPress={() => void openFlight(nextFlight.id)} />
-              )}
-
               {/* Seletor de Data */}
               <View style={s.datePickerCard}>
-                <Text style={s.datePickerTitle}>Calendário</Text>
-                <Text style={s.datePickerSubtitle}>
-                  Escolha o dia para ver a programação de voos
-                </Text>
-
                 <View style={s.monthNavigation}>
-                  <Toque
-                    accessibilityRole="button"
-                    accessibilityLabel="Mês anterior"
-                    onPress={() => {
-                      const anchor = selectedDate || today();
-                      const current = new Date(`${anchor}T12:00:00`);
-                      const target = new Date(
-                        current.getFullYear(),
-                        current.getMonth() - 1,
-                        1,
-                        12,
-                      );
-                      const day = Math.min(
-                        current.getDate(),
-                        new Date(
-                          target.getFullYear(),
-                          target.getMonth() + 1,
-                          0,
-                        ).getDate(),
-                      );
-                      const date = dateKey(
-                        new Date(
-                          target.getFullYear(),
-                          target.getMonth(),
-                          day,
-                          12,
-                        ),
-                      );
-                      setSelectedDate(date);
-                      setCalendarMonth(date.slice(0, 7));
-                    }}
-                    style={s.monthArrow}
-                  >
-                    <Icon name="chevron-left" size={18} color="#FFFFFF" />
-                  </Toque>
-
                   <Toque
                     accessibilityRole="button"
                     accessibilityLabel="Abrir calendário mensal"
@@ -899,42 +843,6 @@ export default function AgendaScreen() {
                       })}
                     </Text>
                     <Icon name="chevron-down" size={14} color="#FFFFFF" />
-                  </Toque>
-
-                  <Toque
-                    accessibilityRole="button"
-                    accessibilityLabel="Próximo mês"
-                    onPress={() => {
-                      const anchor = selectedDate || today();
-                      const current = new Date(`${anchor}T12:00:00`);
-                      const target = new Date(
-                        current.getFullYear(),
-                        current.getMonth() + 1,
-                        1,
-                        12,
-                      );
-                      const day = Math.min(
-                        current.getDate(),
-                        new Date(
-                          target.getFullYear(),
-                          target.getMonth() + 1,
-                          0,
-                        ).getDate(),
-                      );
-                      const date = dateKey(
-                        new Date(
-                          target.getFullYear(),
-                          target.getMonth(),
-                          day,
-                          12,
-                        ),
-                      );
-                      setSelectedDate(date);
-                      setCalendarMonth(date.slice(0, 7));
-                    }}
-                    style={s.monthArrow}
-                  >
-                    <Icon name="chevron-right" size={18} color="#FFFFFF" />
                   </Toque>
                 </View>
 
@@ -961,26 +869,50 @@ export default function AgendaScreen() {
 
                 <Toque
                   accessibilityRole="button"
-                  accessibilityLabel="Mostrar voos de todas as datas"
-                  onPress={() => setSelectedDate(null)}
+                  accessibilityLabel={
+                    selectedDate
+                      ? "Mostrar voos de todas as datas"
+                      : "Selecionar uma data"
+                  }
+                  onPress={() => {
+                    if (selectedDate) setSelectedDate(null);
+                    else {
+                      setCalendarMonth(today().slice(0, 7));
+                      setMonthPickerOpen(true);
+                    }
+                  }}
                   style={s.showAllDates}
                 >
                   <Text style={s.showAllDatesText}>
-                    {selectedDate
-                      ? "Ver todos os voos"
-                      : "Todas as datas selecionadas"}
+                    {selectedDate ? "Ver todos os voos" : "Escolher uma data"}
                   </Text>
                 </Toque>
               </View>
 
+              {nextFlightForSelection && (
+                <CardAgendamento
+                  voo={nextFlightForSelection}
+                  onPress={() => void openFlight(nextFlightForSelection.id)}
+                  detalhado
+                />
+              )}
+
               {/* Voos Programados */}
               <View style={s.scheduleHeading}>
                 <View style={s.scheduleDot} />
-                <Text style={s.scheduleTitle}>{showRecent ? "ÚLTIMOS VOOS DO MÊS" : "VOOS DA AGENDA"}</Text>
+                <Text style={s.scheduleTitle}>
+                  {showRecent
+                    ? "ÚLTIMAS SOLICITAÇÕES CONCLUÍDAS"
+                    : "VOOS DA AGENDA"}
+                </Text>
                 <View style={s.scheduleDot} />
               </View>
               <Text style={s.scheduleDate}>
-                {showRecent ? monthDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : selectedDate ? formatDateFull(selectedDate) : "Todas as datas"}
+                {showRecent
+                  ? "As 3 mais recentes · todos os meses"
+                  : selectedDate
+                    ? formatDateFull(selectedDate)
+                    : "Todas as datas"}
               </Text>
 
               {(!showRecent || searchOpen) && <ScrollView
@@ -1041,15 +973,14 @@ export default function AgendaScreen() {
                       key={f.id}
                       voo={f}
                       onPress={() => void openFlight(f.id)}
-                      isNextFlight={f.id === nextFlightId}
                     />
                   ))}
                 </Animated.View>
               ) : (
                 <Vazio
                   icone="calendar"
-                  titulo={showRecent ? "Nenhum voo realizado neste mês" : "Nenhum outro voo nesta data"}
-                  texto={showRecent ? "Selecione outro mês para consultar o histórico." : "Altere a data ou use a busca para localizar outro voo."}
+                  titulo={showRecent ? "Nenhuma solicitação concluída ainda" : "Nenhum outro voo nesta data"}
+                  texto={showRecent ? "As três solicitações mais recentes aparecerão aqui após a conclusão dos voos." : "Altere a data ou use a busca para localizar outro voo."}
                 />
               )}
             </>
@@ -1690,68 +1621,49 @@ const s = StyleSheet.create({
     letterSpacing: 0.6,
   },
   datePickerCard: {
-    marginTop: 18,
-    paddingHorizontal: 14,
-    paddingTop: 16,
-    paddingBottom: 12,
-    borderRadius: 20,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 6,
+    borderRadius: 22,
     backgroundColor: CORES.card,
     borderWidth: 1,
     borderColor: CORES.cardBorda,
   },
-  datePickerTitle: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 16,
-  },
-  datePickerSubtitle: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    marginTop: 2,
-  },
   monthNavigation: {
-    marginTop: 12,
+    marginTop: 0,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-  },
-  monthArrow: {
-    width: 34,
-    height: 34,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 11,
-    backgroundColor: CORES.pillBg,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
+    justifyContent: "flex-start",
   },
   monthHeading: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
+    justifyContent: "flex-start",
+    gap: 8,
     paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 2,
   },
   monthTitle: {
     color: "#FFFFFF",
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: "Inter_700Bold",
     textTransform: "capitalize",
   },
   dayPills: {
     alignItems: "center",
-    gap: 8,
+    justifyContent: "space-between",
+    gap: 6,
+    minWidth: "100%",
     paddingHorizontal: 2,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   dayPillTouch: {
-    width: 50,
+    width: 44,
   },
   dayPill: {
-    width: 48,
-    minHeight: 62,
+    width: 42,
+    minHeight: 58,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 7,
@@ -1761,8 +1673,8 @@ const s = StyleSheet.create({
     borderColor: CORES.cardBorda,
   },
   dayPillSelected: {
-    backgroundColor: CORES.destaque,
-    borderColor: CORES.ciano,
+    backgroundColor: "#C8F0A8",
+    borderColor: "#C8F0A8",
   },
   dayNumber: {
     color: "#FFFFFF",
@@ -1778,7 +1690,7 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   dayTextSelected: {
-    color: "#FFFFFF",
+    color: "#17311E",
   },
   dayDot: {
     position: "absolute",
@@ -1792,7 +1704,7 @@ const s = StyleSheet.create({
     backgroundColor: CORES.ciano,
   },
   dayDotSelected: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#315B34",
   },
   showAllDates: {
     alignSelf: "center",
@@ -1810,7 +1722,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    marginTop: 22,
+    marginTop: 16,
     marginBottom: 2,
   },
   scheduleDot: {
@@ -1822,8 +1734,8 @@ const s = StyleSheet.create({
   scheduleTitle: {
     color: "#FFFFFF",
     fontFamily: "Inter_700Bold",
-    fontSize: 12,
-    letterSpacing: 1.2,
+    fontSize: 11,
+    letterSpacing: 0.8,
   },
   scheduleDate: {
     color: CORES.textoSecundario,
