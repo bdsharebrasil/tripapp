@@ -39,7 +39,6 @@ import { BotaoVidro } from "@/src/features/home/estilo-ios/Vidro";
 import { Simbolo } from "@/src/features/home/estilo-ios/Simbolo";
 import { AtalhosIOS } from "@/src/features/home/estilo-ios/AtalhosIOS";
 import { ControleSegmentado } from "@/src/features/home/estilo-ios/ControleSegmentado";
-import { PrevisaoCard } from "@/src/features/home/estilo-ios/PrevisaoCard";
 import { PrevisaoHoras } from "@/src/features/home/estilo-ios/PrevisaoHoras";
 import { TilesAerodromo } from "@/src/features/home/estilo-ios/TilesAerodromo";
 import { GrupoLista, LinhaLista } from "@/src/features/home/estilo-ios/ListaAgrupada";
@@ -270,8 +269,6 @@ export default function HomeScreen() {
   const [previsaoSemanal, setPrevisaoSemanal] = useState<PrevisaoDia[] | null>(
     null,
   );
-  const [carregandoPrevisao, setCarregandoPrevisao] = useState(false);
-  const [erroPrevisao, setErroPrevisao] = useState("");
   const [climaAgora, setClimaAgora] = useState<ClimaAgora | null>(null);
   const [menuVisivel, setMenuVisivel] = useState(false);
   const [configVisivel, setConfigVisivel] = useState(false);
@@ -447,19 +444,12 @@ export default function HomeScreen() {
   useEffect(() => {
     let ativo = true;
     setPrevisaoSemanal(null);
-    setErroPrevisao("");
-    setCarregandoPrevisao(true);
     buscarPrevisaoSemanal(localHome.codigo)
       .then((resposta) => {
         if (ativo) setPrevisaoSemanal(resposta);
       })
       .catch(() => {
-        if (ativo) {
-          setErroPrevisao("Não foi possível carregar a previsão semanal.");
-        }
-      })
-      .finally(() => {
-        if (ativo) setCarregandoPrevisao(false);
+        if (ativo) setPrevisaoSemanal(null);
       });
     return () => {
       ativo = false;
@@ -575,7 +565,6 @@ export default function HomeScreen() {
   const previsao: PrevisaoDia[] = previsaoSemanal?.length
     ? previsaoSemanal
     : lerPrevisaoDiaria(clima?.taf).map((item) => ({ ...item, hoje: false }));
-  const fontePrevisao = previsaoSemanal?.length ? "Open-Meteo" : "TAF";
   const diaHoje = previsao.find((d) => d.hoje);
   const maximaHoje = diaHoje?.temperatura ?? null;
   const minimaHoje = diaHoje?.minima ?? null;
@@ -667,12 +656,6 @@ export default function HomeScreen() {
               <PrevisaoHoras horas={climaAgora.horas} />
             )}
 
-            <PrevisaoCard
-              dias={previsao}
-              carregando={carregandoPrevisao}
-              erro={erroPrevisao}
-              fonte={fontePrevisao}
-            />
             <TilesAerodromo
               dados={clima}
               icao={icaoAtual}
