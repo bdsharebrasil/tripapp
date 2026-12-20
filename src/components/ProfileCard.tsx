@@ -1,6 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { Fragment, useState, type ReactNode } from "react";
 import {
+  Image,
   StyleSheet,
   Text,
   View,
@@ -8,7 +9,6 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, {
-  Circle,
   Defs,
   LinearGradient as GradienteSvg,
   Rect,
@@ -17,7 +17,8 @@ import Svg, {
 import { Icon, Toque, tema, type Icone } from "./ui";
 
 const AZUL_CELESTE = "#38BDF8";
-const OLIVA = "#4D6B4A";
+const LOGO_SHARE_BRASIL =
+  "https://cdn.builder.io/api/v1/image/assets%2Ff87caaba7ef14b05acc7833f61a60b61%2F86098ecb47df4d5998487df490978f19?format=webp&width=800&height=1200";
 const ALTURA_CAPA = 112;
 
 export type ProfileStat = { rotulo: string; valor: string };
@@ -73,29 +74,14 @@ export function ProfileCardFull({
                 height={ALTURA_CAPA}
                 fill="url(#capa-perfil-base)"
               />
-              <Circle
-                cx={larguraCapa * 0.8}
-                cy={ALTURA_CAPA * 0.25}
-                r={ALTURA_CAPA * 0.92}
-                fill={tema.destaque}
-                fillOpacity={0.42}
-              />
-              <Circle
-                cx={larguraCapa * 0.2}
-                cy={ALTURA_CAPA * 1.08}
-                r={ALTURA_CAPA * 1.05}
-                fill={AZUL_CELESTE}
-                fillOpacity={0.4}
-              />
-              <Circle
-                cx={larguraCapa * 0.56}
-                cy={ALTURA_CAPA * 0.96}
-                r={ALTURA_CAPA * 0.56}
-                fill={OLIVA}
-                fillOpacity={0.34}
-              />
             </Svg>
           )}
+          <Image
+            source={{ uri: LOGO_SHARE_BRASIL }}
+            style={styles.logoCapa}
+            resizeMode="contain"
+            accessibilityLabel="Logo Share Brasil"
+          />
           <View style={styles.avatarExterno}>
             <View style={styles.avatarBorda}>
               <View style={styles.avatarInterno}>
@@ -231,6 +217,13 @@ const styles = StyleSheet.create({
   },
   cartaoInterno: { borderRadius: 23, overflow: "hidden" },
   capa: { height: ALTURA_CAPA },
+  logoCapa: {
+    position: "absolute",
+    right: 12,
+    top: 4,
+    width: 130,
+    height: ALTURA_CAPA - 8,
+  },
   avatarExterno: { position: "absolute", left: 18, bottom: -32, zIndex: 1 },
   avatarBorda: {
     width: 72,
