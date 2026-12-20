@@ -288,14 +288,14 @@ export function LoginScreen({
 
               {/* Usuário */}
               <View style={s.fieldGroup}>
-                <Text style={s.label}>Usuário Share Brasil</Text>
+                <Text style={s.label}>Usuário</Text>
                 <View style={s.inputBox}>
                   <Icon name="mail" size={18} color={CORES.gold} />
                   <TextInput
                     value={usuario}
                     onChangeText={setUsuario}
                     editable={!bloqueado}
-                    placeholder="nome.sobrenome"
+                    placeholder="nome"
                     placeholderTextColor={CORES.textMuted}
                     autoCapitalize="none"
                     autoCorrect={false}
