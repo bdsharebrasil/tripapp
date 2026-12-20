@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon, Toque, Vazio } from "@/src/components/ui";
+import { EscalaScreen } from "@/src/features/voos/EscalaScreen";
 import type { ShareUiState, Voo } from "@/src/features/voos/tipos";
 
 type Props = {
@@ -33,11 +34,16 @@ export function VoosHomeScreen({
   aoAbrirBriefing,
   aoAbrirPlnDoVoo,
 }: Props) {
-  const [aba, setAba] = useState<"voos" | "historico">("voos");
+  const [aba, setAba] = useState<"voos" | "historico" | "escala">("voos");
 
   const ativos = useMemo(
     () => state.voos.filter((v) => v.status !== "CONCLUIDO"),
     [state.voos],
+  );
+
+  const todosVoos = useMemo(
+    () => [...state.voos, ...state.voosConcluidos],
+    [state.voos, state.voosConcluidos],
   );
 
   const historicoSecoes = useMemo(() => {
@@ -84,7 +90,7 @@ export function VoosHomeScreen({
           style={[s.tab, aba === "voos" && s.tabActive]}
         >
           <Icon name="calendar" size={16} color={aba === "voos" ? "#F5C451" : "#7D93B0"} />
-          <Text style={[s.tabText, aba === "voos" && s.tabTextActive]}>
+          <Text numberOfLines={1} style={[s.tabText, aba === "voos" && s.tabTextActive]}>
             Voos ({ativos.length})
           </Text>
         </Toque>
@@ -93,13 +99,29 @@ export function VoosHomeScreen({
           style={[s.tab, aba === "historico" && s.tabActive]}
         >
           <Icon name="clock" size={16} color={aba === "historico" ? "#F5C451" : "#7D93B0"} />
-          <Text style={[s.tabText, aba === "historico" && s.tabTextActive]}>
+          <Text numberOfLines={1} style={[s.tabText, aba === "historico" && s.tabTextActive]}>
             Histórico ({state.voosConcluidos.length})
+          </Text>
+        </Toque>
+        <Toque
+          onPress={() => setAba("escala")}
+          style={[s.tab, aba === "escala" && s.tabActive]}
+        >
+          <Icon name="users" size={16} color={aba === "escala" ? "#F5C451" : "#7D93B0"} />
+          <Text numberOfLines={1} style={[s.tabText, aba === "escala" && s.tabTextActive]}>
+            Escala
           </Text>
         </Toque>
       </View>
 
-      {aba === "voos" ? (
+      {aba === "escala" ? (
+        <EscalaScreen
+          voos={todosVoos}
+          atualizando={state.atualizando}
+          aoAtualizar={aoAtualizar}
+          aoAbrirVoo={aoAbrirVoo}
+        />
+      ) : aba === "voos" ? (
         <FlatList
           data={ativos}
           keyExtractor={(item) => item.id}
