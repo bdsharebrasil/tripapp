@@ -17,7 +17,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
-import { FolderCard } from "@/src/components/FolderCard";
+import { Folder } from "@/src/components/Folder";
 import { apiFetch } from "@/src/lib/api";
 import { abrirArquivoPrivado } from "@/src/lib/arquivo-privado";
 import {
@@ -28,7 +28,6 @@ import {
   deFolha,
   deReembolso,
   Comprovante,
-  mesDaCompetencia,
   moedaCentavos,
   nomeCompetencia,
 } from "./modelo";
@@ -316,13 +315,12 @@ export default function FinanceiroScreen() {
           contentContainerStyle={[styles.grade, { paddingBottom: Platform.OS === "web" ? 84 + 34 : 80 }]}
           showsVerticalScrollIndicator={false}
         >
-          {pastas.map(([competencia, lancamentos]) => (
-            <FolderCard
+          {pastas.map(([competencia]) => (
+            <Folder
               key={competencia}
-              name={mesDaCompetencia(competencia)}
-              description={competencia.slice(0, 4)}
-              count={lancamentos.length}
-              style={styles.pasta}
+              color="blue"
+              size="lg"
+              label={nomeCompetencia(competencia)}
               onPress={() => setMesAberto(competencia)}
             />
           ))}
@@ -400,8 +398,7 @@ const styles = StyleSheet.create({
   relAlertText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1 },
   filterChip: { borderRadius: 100, paddingHorizontal: 14, paddingVertical: 7 },
   filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  grade: { flexDirection: "row", flexWrap: "wrap", padding: 16, gap: 16 },
-  pasta: { width: "47%" },
+  grade: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", padding: 16, gap: 16 },
   seletorAno: { paddingTop: 8, paddingBottom: 4, alignItems: "flex-end", justifyContent: "center" },
   seletorAnoBotao: {
     flexDirection: "row",
