@@ -57,4 +57,4 @@ As telas obtêm os dados das aeronaves pelas respostas de voos e do diário de b
 - Manutenção abre as pastas por matrícula. Dentro da pasta ficam os filtros de status, reports e o formulário já vinculado à aeronave.
 - Perfil > Minhas horas e o atalho do início consultam o mesmo componente. Voo = DEP–POU; total = AC–COR. As somas são apresentadas em horas:minutos, incluindo rascunhos identificados como sujeitos à conferência.
 - Os filtros são aplicados ao tocar em Aplicar filtros. O PDF usa o período e a aeronave da última consulta aplicada. Publicar as novas rotas do Worker antes de distribuir o app atualizado; nenhuma migração adicional é necessária para horas.
-- A imagem `artifacts/share-brasil/assets/images/ceu-asa.jpg` é um fundo gerado para o início: asa de aeronave sobre nuvens ao pôr do sol, tons grafite e pêssego, sem texto ou azul neon. As demais páginas usam superfícies lisas.
+- A imagem `assets/images/ceu-asa.jpg` é um fundo gerado para o início: asa de aeronave sobre nuvens ao pôr do sol, tons grafite e pêssego, sem texto ou azul neon. As demais páginas usam superfícies lisas.

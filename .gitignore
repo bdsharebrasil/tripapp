@@ -7,8 +7,8 @@ coverage/
 .env
 .env.*
 !.env.example
-artifacts/share-brasil/ios/
-artifacts/share-brasil/android/
+ios/
+android/
 expo-env.d.ts
 *.jks
 *.p8

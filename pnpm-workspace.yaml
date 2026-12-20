@@ -1,5 +1,4 @@
-packages:
-  - artifacts/share-brasil
+packages: []
 
 minimumReleaseAge: 1440
 autoInstallPeers: false

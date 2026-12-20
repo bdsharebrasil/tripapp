@@ -11,11 +11,11 @@ pnpm dev
 
 O visualizador de PDF nativo usa Nitro Modules e não é compatível com o Expo Go. Para gerar e instalar o app de desenvolvimento nativo, execute `pnpm android` ou `pnpm ios` (iOS requer macOS e Xcode). Esses comandos fazem o prebuild quando necessário; depois, `pnpm dev` inicia o Metro para o development build.
 
-O único endereço de serviço configurado no app é `EXPO_PUBLIC_API_URL` (padrão `https://api.share-brasil.com`). O arquivo de exemplo fica em `artifacts/share-brasil/.env.example`. Não é necessário configurar banco, chaves de serviço ou outro servidor no aplicativo.
+O único endereço de serviço configurado no app é `EXPO_PUBLIC_API_URL` (padrão `https://api.share-brasil.com`). O arquivo de exemplo fica em `.env.example`. Não é necessário configurar banco, chaves de serviço ou outro servidor no aplicativo.
 
 ## Arquitetura
 
-- `artifacts/share-brasil`: telas, componentes, sessão e cliente da API.
+- O código do app Expo fica na raiz: `app`, `components`, `src`, `assets` e `tests`.
 - O Worker `backend-share` é o único servidor consumido pelo app.
 - Dados de negócio e perfis ficam no D1; fotos, comprovantes e PDFs ficam no R2, acessados pelo Worker.
 - O serviço de identidade já usado pelas contas existentes fica exclusivamente atrás do Worker. O app não contém SDK nem chaves do provedor.
@@ -40,6 +40,8 @@ pnpm build:native
 `test:web` exporta a aplicação Expo para web e testa seus fluxos em DOM com API isolada. As fixtures ficam em `tests` e não entram no bundle. Câmera, compartilhamento e apresentação visual devem ser conferidos em aparelho.
 
 Para iOS/Android, use o fluxo Expo/EAS do projeto.
+
+Cada push para `main` publica uma atualização OTA nos canais de produção e preview, sem gerar uma build nativa. Isso atualiza JavaScript e assets compatíveis com o runtime instalado. Mudanças em código nativo, plugins, permissões ou dependências nativas ainda exigem uma nova build e instalação do app.
 
 Publique primeiro a atualização de autenticação e arquivos do `backend-share`, depois este aplicativo. Não há migração de banco. Usuários da versão anterior precisam entrar novamente após a atualização da sessão.
 

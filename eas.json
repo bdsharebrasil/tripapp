@@ -19,6 +19,7 @@
     },
     "production": {
       "node": "22.22.2",
+      "channel": "production",
       "android": {
         "buildType": "app-bundle",
         "autoIncrement": true
