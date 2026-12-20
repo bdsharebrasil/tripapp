@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSegments, type Href } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import {
@@ -6,10 +6,12 @@ import {
   Animated,
   Easing,
   Keyboard,
+  PanResponder,
+  Pressable,
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, Toque, type Icone } from "./ui";
@@ -18,15 +20,7 @@ type Props = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 
-const CORES = {
-  barra: "#111B2B",
-  borda: "rgba(255, 255, 255, 0.10)",
-  pilula: "#FFFFFF",
-  pilulaOculta: "rgba(255, 255, 255, 0)",
-  textoAtivo: "#10152B",
-  iconeInativo: "#9AA3BC",
-  homeAtivo: "#2F70E8",
-};
+type RotaTab = (typeof ORDEM_ROTAS)[number];
 
 const ORDEM_ROTAS = [
   "agenda",
@@ -36,379 +30,403 @@ const ORDEM_ROTAS = [
   "perfil",
 ] as const;
 
-const itens: Record<string, { titulo: string; icone: Icone }> = {
-  index: { titulo: "Início", icone: "home" },
-  agenda: { titulo: "Meus voos", icone: "airplane" },
-  "plano-voo": { titulo: "Plano", icone: "map" },
-  financeiro: { titulo: "Financeiro", icone: "wallet" },
-  perfil: { titulo: "Perfil", icone: "user" },
+const ITENS: Record<
+  RotaTab,
+  { titulo: string; icone: Icone; accent: string }
+> = {
+  agenda: { titulo: "Meus voos", icone: "airplane", accent: "#38BDF8" },
+  "plano-voo": { titulo: "Plano", icone: "map", accent: "#A78BFA" },
+  index: { titulo: "Início", icone: "home", accent: "#2F70E8" },
+  financeiro: { titulo: "Financeiro", icone: "wallet", accent: "#34D399" },
+  perfil: { titulo: "Perfil", icone: "user", accent: "#F59E0B" },
 };
 
-function Item({
-  titulo,
-  icone,
-  ativo,
-  destaqueHome = false,
-  reduzir,
-  onPress,
-}: {
-  titulo: string;
-  icone: Icone;
-  ativo: boolean;
-  destaqueHome?: boolean;
-  reduzir: boolean;
-  onPress: () => void;
-}) {
-  const { width } = useWindowDimensions();
-  const compacto = width < 350;
-  const anim = useRef(new Animated.Value(ativo ? 1 : 0)).current;
-  const [larguraTexto, setLarguraTexto] = useState(0);
+const TEMAS = {
+  dark: {
+    barra: "#111B2B",
+    borda: "rgba(255, 255, 255, 0.12)",
+    bead: "#FFFFFF",
+    textoAtivo: "#10152B",
+    iconeInativo: "#9AA3BC",
+    textoInativo: "#C8D0E3",
+    sombra: "#000000",
+  },
+  light: {
+    barra: "#F5F2FA",
+    borda: "rgba(26, 20, 32, 0.10)",
+    bead: "#1A1420",
+    textoAtivo: "#FFFFFF",
+    iconeInativo: "#5D5470",
+    textoInativo: "#4A425C",
+    sombra: "#1A1420",
+  },
+} as const;
+
+interface BarraMeniscusProps {
+  rotasVisiveis: RotaTab[];
+  ativa: string;
+  tema?: "dark" | "light";
+  onSelect: (nome: RotaTab) => void;
+}
+
+function BarraMeniscus({
+  rotasVisiveis,
+  ativa,
+  tema = "dark",
+  onSelect,
+}: BarraMeniscusProps) {
+  const insets = useSafeAreaInsets();
+  const [keyboard, setKeyboard] = useState(false);
+  const [reduzir, setReduzir] = useState(false);
+  const [larguraTrilha, setLarguraTrilha] = useState(0);
+  const [arrastando, setArrastando] = useState(false);
+
+  const pal = TEMAS[tema];
+  const count = Math.max(1, rotasVisiveis.length);
+  const indiceAtivo = Math.max(
+    0,
+    rotasVisiveis.findIndex((r) => r === ativa),
+  );
+
+  const beadX = useRef(new Animated.Value(0)).current;
+  const beadScale = useRef(new Animated.Value(1)).current;
+  const dragStartX = useRef(0);
+  const larguraRef = useRef(0);
+  const rotasRef = useRef(rotasVisiveis);
+  rotasRef.current = rotasVisiveis;
 
   useEffect(() => {
-    const run = Animated.timing(anim, {
-      toValue: ativo ? 1 : 0,
-      duration: reduzir ? 0 : 280,
-      easing: Easing.bezier(0.23, 1, 0.32, 1),
-      // width/padding/backgroundColor não suportam o driver nativo
-      useNativeDriver: false,
+    let ativo = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
+      if (ativo) setReduzir(v);
     });
-    run.start();
-    return () => run.stop();
-  }, [ativo, reduzir, anim]);
+    const motion = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduzir,
+    );
+    const show = Keyboard.addListener("keyboardDidShow", () =>
+      setKeyboard(true),
+    );
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setKeyboard(false),
+    );
+    return () => {
+      ativo = false;
+      motion.remove();
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
-  const larguraLabel = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [
-      0,
-      destaqueHome ? 0 : compacto ? 0 : Math.min(larguraTexto, 76),
-    ],
-  });
-  const margemLabel = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, destaqueHome || compacto ? 0 : 6],
-  });
-  const paddingPilula = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [10, 12],
-  });
-  const fundoPilula = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [CORES.pilulaOculta, CORES.pilula],
-  });
-  const escalaPilula = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1],
-  });
-  const elevacaoHome = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 0],
-  });
-  const opacidadeLabel = anim.interpolate({
-    inputRange: [0, 0.4, 1],
-    outputRange: [0, 0, 1],
-  });
-  const corDestaqueHome = destaqueHome;
-  const corIcone = ativo
-    ? corDestaqueHome
-      ? "#FFFFFF"
-      : CORES.textoAtivo
-    : CORES.iconeInativo;
+  const larguraCelula = larguraTrilha > 0 ? larguraTrilha / count : 0;
+
+  useEffect(() => {
+    if (larguraCelula <= 0 || arrastando) return;
+    const alvo = indiceAtivo * larguraCelula;
+    if (reduzir) {
+      beadX.setValue(alvo);
+      return;
+    }
+    Animated.spring(beadX, {
+      toValue: alvo,
+      stiffness: 340,
+      damping: 26,
+      mass: 0.85,
+      useNativeDriver: true,
+    }).start();
+  }, [indiceAtivo, larguraCelula, arrastando, reduzir, beadX]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_, g) =>
+          Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+        onPanResponderGrant: () => {
+          setArrastando(true);
+          beadX.stopAnimation((val) => {
+            dragStartX.current = val;
+          });
+          if (!reduzir) {
+            Animated.timing(beadScale, {
+              toValue: 1.06,
+              duration: 140,
+              easing: Easing.out(Easing.quad),
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderMove: (_, g) => {
+          const maxX = Math.max(0, larguraRef.current * (count - 1));
+          const proximo = Math.max(0, Math.min(maxX, dragStartX.current + g.dx));
+          beadX.setValue(proximo);
+        },
+        onPanResponderRelease: (_, g) => {
+          const cell = larguraRef.current;
+          const maxX = Math.max(0, cell * (count - 1));
+          const solto = Math.max(0, Math.min(maxX, dragStartX.current + g.dx));
+          const idx =
+            cell > 0
+              ? Math.max(0, Math.min(count - 1, Math.round(solto / cell)))
+              : 0;
+          const alvo = idx * cell;
+
+          Animated.parallel([
+            Animated.spring(beadX, {
+              toValue: alvo,
+              stiffness: 360,
+              damping: 26,
+              useNativeDriver: true,
+            }),
+            Animated.spring(beadScale, {
+              toValue: 1,
+              stiffness: 320,
+              damping: 24,
+              useNativeDriver: true,
+            }),
+          ]).start(() => setArrastando(false));
+
+          const rotaEscolhida = rotasRef.current[idx];
+          if (rotaEscolhida) onSelect(rotaEscolhida);
+        },
+        onPanResponderTerminate: () => {
+          setArrastando(false);
+          beadScale.setValue(1);
+        },
+      }),
+    [beadScale, beadX, count, onSelect, reduzir],
+  );
+
+  if (keyboard) return null;
+
+  const itemAtivo = ITENS[(ativa as RotaTab) in ITENS ? (ativa as RotaTab) : "index"];
+
+  const onLayoutTrilha = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    setLarguraTrilha(w);
+    larguraRef.current = w / count;
+  };
 
   return (
-    <Toque
-      haptico="selecao"
-      accessibilityRole="tab"
-      accessibilityLabel={titulo}
-      accessibilityState={{ selected: ativo }}
-      aria-selected={ativo}
-      onPress={onPress}
-      style={s.item}
+    <View
+      pointerEvents="box-none"
+      style={[
+        s.wrapper,
+        { bottom: Math.max(12, insets.bottom), zIndex: 1000, elevation: 1000 },
+      ]}
     >
-      {/* Medidor invisível: descobre a largura real do texto */}
-      <Text
-        style={[s.label, s.medidor]}
-        numberOfLines={1}
-        onLayout={(e) =>
-          setLarguraTexto(Math.ceil(e.nativeEvent.layout.width) + 2)
-        }
-      >
-        {titulo}
-      </Text>
-
-      <Animated.View
+      <View
+        accessibilityRole="tablist"
         style={[
-          s.pilula,
-          destaqueHome && s.pilulaHome,
-          destaqueHome && ativo && s.pilulaHomeAtiva,
+          s.bar,
           {
-            backgroundColor: destaqueHome
-              ? ativo
-                ? CORES.homeAtivo
-                : "#1E2841"
-              : fundoPilula,
-            paddingHorizontal: destaqueHome ? 0 : paddingPilula,
-            transform: [{ translateY: elevacaoHome }, { scale: escalaPilula }],
+            backgroundColor: pal.barra,
+            borderColor: pal.borda,
+            shadowColor: pal.sombra,
           },
         ]}
+        {...panResponder.panHandlers}
       >
-        <Icon
-          name={icone}
-          size={destaqueHome ? 24 : 22}
-          strokeWidth={ativo ? 2.4 : 2}
-          color={destaqueHome ? "#FFFFFF" : corIcone}
-        />
-        <Animated.View
+        {/* Ambient wash sutil com a cor da aba ativa */}
+        <View
+          pointerEvents="none"
           style={[
-            s.labelWrap,
-            { width: larguraLabel, marginLeft: margemLabel },
+            s.ambientWash,
+            { backgroundColor: `${itemAtivo.accent}22` },
           ]}
-        >
-          <Animated.Text
-            numberOfLines={1}
-            style={[
-              s.label,
-              {
-                width: larguraTexto,
-                opacity: destaqueHome ? 0 : opacidadeLabel,
-                color: CORES.textoAtivo,
-              },
-            ]}
-          >
-            {titulo}
-          </Animated.Text>
-        </Animated.View>
-      </Animated.View>
-    </Toque>
+        />
+
+        <View onLayout={onLayoutTrilha} style={s.track}>
+          {larguraCelula > 0 && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                s.bead,
+                {
+                  width: larguraCelula,
+                  transform: [{ translateX: beadX }, { scale: beadScale }],
+                },
+              ]}
+            >
+              <View
+                style={[
+                  s.beadInner,
+                  {
+                    backgroundColor: pal.bead,
+                    borderColor: `${itemAtivo.accent}66`,
+                  },
+                ]}
+              />
+            </Animated.View>
+          )}
+
+          {rotasVisiveis.map((nome) => {
+            const meta = ITENS[nome];
+            const isAtiva = nome === ativa;
+            return (
+              <Toque
+                key={nome}
+                haptico="selecao"
+                accessibilityRole="tab"
+                accessibilityLabel={meta.titulo}
+                accessibilityState={{ selected: isAtiva }}
+                aria-selected={isAtiva}
+                onPress={() => onSelect(nome)}
+                style={s.tab}
+              >
+                <View style={s.tabContent}>
+                  <Icon
+                    name={meta.icone}
+                    size={20}
+                    strokeWidth={isAtiva ? 2.4 : 1.9}
+                    color={isAtiva ? pal.textoAtivo : pal.iconeInativo}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      s.label,
+                      { color: isAtiva ? pal.textoAtivo : pal.textoInativo },
+                    ]}
+                  >
+                    {meta.titulo}
+                  </Text>
+                </View>
+              </Toque>
+            );
+          })}
+        </View>
+      </View>
+    </View>
   );
 }
 
 export function MenuInferiorGlobal() {
   const router = useRouter();
   const segments: readonly string[] = useSegments();
-  const insets = useSafeAreaInsets();
-  const [keyboard, setKeyboard] = useState(false);
-  const [reduzir, setReduzir] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
-      if (active) setReduzir(v);
-    });
-    const motion = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduzir,
-    );
-    const show = Keyboard.addListener("keyboardDidShow", () =>
-      setKeyboard(true),
-    );
-    const hide = Keyboard.addListener("keyboardDidHide", () =>
-      setKeyboard(false),
-    );
-    return () => {
-      active = false;
-      motion.remove();
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  if (keyboard) return null;
 
   const raiz = String(segments[0] || "");
   const segunda = segments
     .slice(1)
-    .find((segment) => Boolean(itens[String(segment)]));
+    .find((segment) => Boolean(ITENS[String(segment) as RotaTab]));
+
   let selected = "";
   if (raiz === "(tabs)") {
     selected = segunda ? String(segunda) : segments.length === 1 ? "index" : "";
   } else if (
-    [
-      "diario-bordo",
-      "novo-lancamento",
-      "relatorio-viagem",
-      "relatorio-voo",
-    ].includes(raiz)
+    ["diario-bordo", "novo-lancamento", "relatorio-viagem", "relatorio-voo"].includes(
+      raiz,
+    )
   ) {
-    selected = "diario";
+    selected = "agenda";
   } else if (
     ["plano-voo", "preparacao-plano", "consulta-aerodromo"].includes(raiz)
   ) {
     selected = "plano-voo";
-  } else if (raiz === "manutencao") {
-    selected = "manutencao";
-  } else if (["perfil", "minhas-horas", "ferias"].includes(raiz)) {
+  } else if (raiz === "perfil" || raiz === "minhas-horas" || raiz === "ferias") {
     selected = "perfil";
   } else if (raiz === "agenda" || raiz === "criar-agendamento") {
     selected = "agenda";
   }
 
+  const handleSelect = (nome: RotaTab) => {
+    if (nome === "index") {
+      router.replace("/(tabs)" as Href);
+    } else if (nome !== selected) {
+      router.navigate(`/(tabs)/${nome}` as Href);
+    }
+  };
+
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[
-        s.bar,
-        { zIndex: 1000, elevation: 1000, bottom: Math.max(12, insets.bottom) },
-      ]}
-    >
-      <View style={s.items}>
-        {ORDEM_ROTAS.map((nome) => (
-          <Item
-            key={nome}
-            {...itens[nome]}
-            ativo={nome === selected}
-            destaqueHome={nome === "index"}
-            reduzir={reduzir}
-            onPress={() => {
-              if (nome === "index") {
-                router.replace("/(tabs)" as Href);
-              } else if (nome !== selected) {
-                router.navigate(`/(tabs)/${nome}` as Href);
-              }
-            }}
-          />
-        ))}
-      </View>
-    </View>
+    <BarraMeniscus
+      rotasVisiveis={[...ORDEM_ROTAS]}
+      ativa={selected}
+      tema="dark"
+      onSelect={handleSelect}
+    />
   );
 }
 
 export function MenuInferior({ state }: Props) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const [keyboard, setKeyboard] = useState(false);
-  const [reduzir, setReduzir] = useState(true);
 
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
-      if (active) setReduzir(v);
-    });
-    const motion = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduzir,
-    );
-    const show = Keyboard.addListener("keyboardDidShow", () =>
-      setKeyboard(true),
-    );
-    const hide = Keyboard.addListener("keyboardDidHide", () =>
-      setKeyboard(false),
-    );
-    return () => {
-      active = false;
-      motion.remove();
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  if (keyboard) return null;
-
-  const rotas = ORDEM_ROTAS.map((nome) =>
-    state.routes.find((r) => r.name === nome),
-  ).filter((r): r is (typeof state.routes)[number] => Boolean(r));
+  const rotasVisiveis = ORDEM_ROTAS.filter((nome) =>
+    state.routes.some((r) => r.name === nome),
+  );
 
   const selected = state.routes[state.index]?.name ?? "";
-  const visible = itens[selected] ? selected : "";
+  const visible = ITENS[selected as RotaTab] ? selected : "";
+
+  const handleSelect = (nome: RotaTab) => {
+    if (nome === "index") {
+      router.replace("/(tabs)" as Href);
+    } else if (nome !== selected) {
+      router.navigate(`/(tabs)/${nome}` as Href);
+    }
+  };
 
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[s.bar, { bottom: Math.max(12, insets.bottom) }]}
-    >
-      <View style={s.items}>
-        {rotas.map((route) => (
-          <Item
-            key={route.key}
-            {...itens[route.name]}
-            ativo={route.name === visible}
-            destaqueHome={route.name === "index"}
-            reduzir={reduzir}
-            onPress={() => {
-              if (route.name === "index") {
-                router.replace("/(tabs)" as Href);
-              } else if (route.name !== selected) {
-                router.navigate(`/(tabs)/${route.name}` as Href);
-              }
-            }}
-          />
-        ))}
-      </View>
-    </View>
+    <BarraMeniscus
+      rotasVisiveis={rotasVisiveis}
+      ativa={visible}
+      tema="dark"
+      onSelect={handleSelect}
+    />
   );
 }
 
 const s = StyleSheet.create({
-  bar: {
+  wrapper: {
     position: "absolute",
     left: 12,
     right: 12,
-    padding: 8,
+  },
+  bar: {
+    overflow: "hidden",
     borderRadius: 999,
-    backgroundColor: CORES.barra,
     borderWidth: 1,
-    borderColor: CORES.borda,
-    shadowColor: "#000000",
-    shadowOpacity: 0.3,
+    padding: 5,
+    shadowOpacity: 0.28,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 16,
   },
-  items: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  item: {
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pilula: {
-    height: 46,
-    minWidth: 44,
+  ambientWash: {
+    ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
+  },
+  track: {
+    position: "relative",
     flexDirection: "row",
     alignItems: "center",
+    height: 50,
+  },
+  bead: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    paddingHorizontal: 2,
     justifyContent: "center",
   },
-  pilulaHome: {
-    width: 52,
-    height: 52,
-    marginTop: -18,
-    borderRadius: 26,
-    backgroundColor: CORES.homeAtivo,
-    borderWidth: 4,
-    borderColor: CORES.barra,
-    shadowColor: "#000000",
-    shadowOpacity: 0.32,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 9,
+  beadInner: {
+    flex: 1,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  pilulaHomeAtiva: {
-    backgroundColor: CORES.homeAtivo,
-    borderWidth: 4,
-    borderColor: "#79A9FF",
-    shadowColor: "#000000",
-    shadowOpacity: 0.38,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 11,
-  },
-  labelWrap: {
-    overflow: "hidden",
+  tab: {
+    flex: 1,
+    height: 50,
+    alignItems: "center",
     justifyContent: "center",
+    zIndex: 2,
+  },
+  tabContent: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    paddingHorizontal: 4,
   },
   label: {
-    color: CORES.textoAtivo,
     fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  medidor: {
-    position: "absolute",
-    opacity: 0,
-    left: 0,
-    top: 0,
+    fontSize: 10.5,
+    lineHeight: 13,
   },
 });
