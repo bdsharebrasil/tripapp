@@ -38,7 +38,6 @@ const CORES = {
 };
 
 interface LoginScreenProps {
-  servidorConfigurado: boolean;
   autenticando: boolean;
   loginConcluido: boolean;
   erroLogin?: string | null;
@@ -57,7 +56,6 @@ function normalizarEmailShareBrasil(valor: string): string {
 }
 
 export function LoginScreen({
-  servidorConfigurado,
   autenticando,
   loginConcluido,
   erroLogin,
@@ -270,22 +268,6 @@ export function LoginScreen({
                
               </View>
 
-              <View
-                style={[
-                  s.statusBanner,
-                  servidorConfigurado ? s.statusOk : s.statusWarn,
-                ]}
-              >
-                <Icon
-                  name={servidorConfigurado ? "shield" : "warning"}
-                  size={16}
-                  color={
-                    servidorConfigurado ? CORES.statusSuccess : CORES.gold
-                  }
-                />
-               
-              </View>
-
               {/* Usuário */}
               <View style={s.fieldGroup}>
                 <Text style={s.label}>Usuário</Text>
@@ -344,7 +326,7 @@ export function LoginScreen({
                     }
                   >
                     <Icon
-                      name={mostrarSenha ? "eyeOff" : "eye"}
+                      name={mostrarSenha ? "eye-off" : "eye"}
                       size={18}
                       color={CORES.textSecondary}
                     />
@@ -397,10 +379,6 @@ export function LoginScreen({
                 )}
             </Animated.View>
 
-            <Animated.View style={[s.footerNote, { opacity: formOpacity }]}>
-              <Icon name="shield" size={13} color={CORES.textMuted} />
-             
-            </Animated.View>
           </ScrollView>
         </KeyboardAvoidingView>
       </Animated.View>
@@ -515,23 +493,6 @@ const s = StyleSheet.create({
     lineHeight: 18,
     color: CORES.textSecondary,
   },
-  statusBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  statusOk: {
-    backgroundColor: CORES.bgSuccessSoft,
-    borderColor: "rgba(52, 211, 153, 0.38)",
-  },
-  statusWarn: {
-    backgroundColor: CORES.bgGoldSoft,
-    borderColor: "rgba(224, 180, 90, 0.38)",
-  },
   statusText: {
     flex: 1,
     fontSize: 12,
@@ -621,12 +582,6 @@ const s = StyleSheet.create({
   btnPressed: {
     transform: [{ scale: 0.99 }],
   },
-  footerNote: {
-    marginTop: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
   footerText: {
     fontSize: 12,
     color: CORES.textMuted,
@@ -712,7 +667,6 @@ export default function LoginRoute() {
 
   return (
     <LoginScreen
-      servidorConfigurado
       autenticando={autenticando}
       loginConcluido={loginConcluido}
       erroLogin={erroLogin}
