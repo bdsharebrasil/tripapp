@@ -32,7 +32,7 @@ type RotaTab = (typeof ORDEM_ROTAS)[number];
 
 const ITENS: Record<RotaTab, { titulo: string; icone: Icone; accent: string }> =
   {
-    agenda: { titulo: "Meus voos", icone: "airplane", accent: "#38BDF8" },
+    agenda: { titulo: "Voos", icone: "airplane", accent: "#38BDF8" },
     "plano-voo": { titulo: "Plano", icone: "map", accent: "#A78BFA" },
     index: { titulo: "Início", icone: "home", accent: "#2F70E8" },
     financeiro: { titulo: "Financeiro", icone: "wallet", accent: "#34D399" },
