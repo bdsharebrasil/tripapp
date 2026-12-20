@@ -1,5 +1,5 @@
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useRef } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Line, Text as SvgText } from "react-native-svg";
 import { Toque } from "@/src/components/ui";
 import { lerMetar } from "@/src/features/home/meteorologia";
@@ -8,24 +8,25 @@ import { Simbolo } from "./Simbolo";
 import { Vidro } from "./Vidro";
 import { continuo, ios } from "./tokens";
 
-const TAM_BUSSOLA = 72;
+const TAM_BUSSOLA = 54;
 
 function Bussola({ graus }: { graus: number | null }) {
   const c = TAM_BUSSOLA / 2;
-  const r = c - 3;
-  const marcas = Array.from({ length: 36 }, (_, i) => i * 10);
+  const r = c - 2.5;
+  const marcas = Array.from({ length: 12 }, (_, i) => i * 30);
   const ponto = (ang: number, raio: number) => ({
     x: c + raio * Math.sin((ang * Math.PI) / 180),
     y: c - raio * Math.cos((ang * Math.PI) / 180),
   });
-  const agulha = graus == null ? null : ponto(graus, r - 14);
-  const cauda = graus == null ? null : ponto(graus + 180, 10);
+  const agulha = graus == null ? null : ponto(graus, r - 11);
+  const cauda = graus == null ? null : ponto(graus + 180, 7);
+
   return (
     <Svg width={TAM_BUSSOLA} height={TAM_BUSSOLA}>
       {marcas.map((a) => {
-        const longa = a % 90 === 0;
+        const cardeal = a % 90 === 0;
         const p1 = ponto(a, r);
-        const p2 = ponto(a, r - (longa ? 8 : 4));
+        const p2 = ponto(a, r - (cardeal ? 5 : 2.5));
         return (
           <Line
             key={a}
@@ -33,21 +34,23 @@ function Bussola({ graus }: { graus: number | null }) {
             y1={p1.y}
             x2={p2.x}
             y2={p2.y}
-            stroke={longa ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.32)"}
-            strokeWidth={longa ? 1.6 : 1}
+            stroke={
+              cardeal ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.22)"
+            }
+            strokeWidth={cardeal ? 1.25 : 0.9}
           />
         );
       })}
       {(["N", "E", "S", "O"] as const).map((l, i) => {
-        const p = ponto(i * 90, r - 17);
+        const p = ponto(i * 90, r - 12.5);
         return (
           <SvgText
             key={l}
             x={p.x}
-            y={p.y + 3.5}
-            fontSize={9.5}
+            y={p.y + 2.5}
+            fontSize={7.5}
             fontWeight="600"
-            fill="rgba(255,255,255,0.78)"
+            fill="rgba(255,255,255,0.62)"
             textAnchor="middle"
           >
             {l}
@@ -62,10 +65,10 @@ function Bussola({ graus }: { graus: number | null }) {
             x2={agulha.x}
             y2={agulha.y}
             stroke="#FFFFFF"
-            strokeWidth={2.2}
+            strokeWidth={1.8}
             strokeLinecap="round"
           />
-          <Circle cx={agulha.x} cy={agulha.y} r={3.4} fill={ios.ciano} />
+          <Circle cx={agulha.x} cy={agulha.y} r={2.6} fill={ios.ciano} />
         </>
       )}
     </Svg>
@@ -86,7 +89,9 @@ function Instrumento({
       <Vidro raio={999} style={s.circulo}>
         <View style={s.circuloConteudo}>{children}</View>
       </Vidro>
-      <Text style={s.instrumentoTitulo}>{titulo}</Text>
+      <Text style={s.instrumentoTitulo} numberOfLines={1}>
+        {titulo}
+      </Text>
       <Text style={s.nota} numberOfLines={1}>
         {nota}
       </Text>
@@ -96,33 +101,49 @@ function Instrumento({
 
 function Boletim({
   rotulo,
-  cor,
+  fundo,
   borda,
+  corTexto,
   aoAbrir,
 }: {
   rotulo: "METAR" | "TAF";
-  cor: string;
-  borda?: string;
+  fundo: string;
+  borda: string;
+  corTexto: string;
   aoAbrir: () => void;
 }) {
+  const escala = useRef(new Animated.Value(1)).current;
+
+  const animarPress = (ativo: boolean) => {
+    Animated.spring(escala, {
+      toValue: ativo ? 0.94 : 1,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 4,
+    }).start();
+  };
+
   return (
-    <Toque
-      accessibilityRole="button"
-      accessibilityLabel={`Abrir mensagem ${rotulo}`}
-      onPress={aoAbrir}
-      style={[
-        s.boletim,
-        { backgroundColor: cor },
-        borda && { borderWidth: 1, borderColor: borda },
-      ]}
-    >
-      <Text style={s.boletimTexto}>{rotulo}</Text>
-      <Simbolo nome="x" sf="chevron.right" size={12} color="#FFFFFF" />
-    </Toque>
+    <Animated.View style={{ transform: [{ scale: escala }] }}>
+      <Toque
+        accessibilityRole="button"
+        accessibilityLabel={`Abrir mensagem ${rotulo}`}
+        onPressIn={() => animarPress(true)}
+        onPressOut={() => animarPress(false)}
+        onPress={aoAbrir}
+        style={[
+          s.boletim,
+          { backgroundColor: fundo, borderColor: borda },
+        ]}
+      >
+        <Text style={[s.boletimTexto, { color: corTexto }]}>{rotulo}</Text>
+        <Simbolo nome="x" sf="chevron.right" size={10} color={corTexto} />
+      </Toque>
+    </Animated.View>
   );
 }
 
-/** Três instrumentos circulares compactos e acessos sempre visíveis ao METAR e TAF. */
+/** Três instrumentos circulares discretos e acessos compactos ao METAR e TAF. */
 export function TilesAerodromo({
   dados,
   icao,
@@ -149,17 +170,37 @@ export function TilesAerodromo({
   const qnh =
     m.qnh ?? (dados?.qnh_hpa != null ? String(dados.qnh_hpa) : null);
   const notaVento = vento
-    ? `${vento.direcao === "VRB" ? "Variável" : `${vento.direcao}°`}${
-        vento.rajada ? ` · rajada ${vento.rajada}` : ""
+    ? `${vento.direcao === "VRB" ? "VRB" : `${vento.direcao}°`}${
+        vento.rajada ? ` · ${vento.rajada}kt` : ""
       }`
     : "Sem leitura";
 
   return (
     <View style={s.painel}>
       <View style={s.cabecalho}>
-        <Text style={s.tituloPainel}>Painel {icao}</Text>
-        <Simbolo nome="wind" size={18} color={ios.ciano} />
+        <View style={s.tituloRow}>
+          <Text style={s.tituloPainel}>Painel {icao}</Text>
+          <Simbolo nome="wind" size={14} color={ios.ciano} />
+        </View>
+
+        <View style={s.boletins}>
+          <Boletim
+            rotulo="METAR"
+            fundo="rgba(50, 199, 105, 0.16)"
+            borda="rgba(50, 199, 105, 0.55)"
+            corTexto="#6EE79B"
+            aoAbrir={() => aoAbrirBoletim("METAR")}
+          />
+          <Boletim
+            rotulo="TAF"
+            fundo="rgba(255, 159, 10, 0.18)"
+            borda="rgba(255, 159, 10, 0.62)"
+            corTexto="#FFBE55"
+            aoAbrir={() => aoAbrirBoletim("TAF")}
+          />
+        </View>
       </View>
+
       <View style={s.grade}>
         <Instrumento titulo="VENTO" nota={notaVento}>
           <View style={s.bussola}>
@@ -177,97 +218,106 @@ export function TilesAerodromo({
           titulo="VISIBILIDADE"
           nota={m.visibilidade === "≥10" ? "Ampla" : "Do METAR"}
         >
-          <Simbolo nome="eye" size={16} color={ios.ciano} />
+          <Simbolo nome="eye" size={12} color={ios.ciano} />
           <Text style={s.valor}>{m.visibilidade ?? "—"}</Text>
-          <Text style={s.unidadeGrande}>km</Text>
+          <Text style={s.unidadeMini}>km</Text>
         </Instrumento>
 
-        <Instrumento titulo="QNH" nota="Ajuste do altímetro">
-          <Simbolo nome="gauge" size={16} color={ios.roxo} />
+        <Instrumento titulo="QNH" nota="Altímetro">
+          <Simbolo nome="gauge" size={12} color={ios.roxo} />
           <Text style={s.valor}>{qnh ?? "—"}</Text>
-          <Text style={s.unidadeGrande}>hPa</Text>
+          <Text style={s.unidadeMini}>hPa</Text>
         </Instrumento>
-      </View>
-
-      <View style={s.boletins}>
-        <Boletim
-          rotulo="METAR"
-          cor="rgba(24,192,66,0.43)"
-          borda="rgba(50,199,105,1)"
-          aoAbrir={() => aoAbrirBoletim("METAR")}
-        />
-        <Boletim
-          rotulo="TAF"
-          cor="rgba(255,159,10,0.92)"
-          aoAbrir={() => aoAbrirBoletim("TAF")}
-        />
       </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  painel: { gap: 12 },
+  painel: { gap: 10 },
   cabecalho: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
-  tituloPainel: { fontSize: 20, fontWeight: "700", color: "#FFFFFF" },
+  tituloRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  tituloPainel: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    letterSpacing: -0.2,
+  },
   grade: { flexDirection: "row", gap: 8 },
-  instrumento: { flex: 1, minWidth: 0, alignItems: "center", gap: 5 },
+  instrumento: { flex: 1, minWidth: 0, alignItems: "center", gap: 4 },
   circulo: {
     width: "100%",
-    maxWidth: 136,
+    maxWidth: 104,
     aspectRatio: 1,
     alignSelf: "center",
     alignItems: "center",
     justifyContent: "center",
-    padding: 4,
+    padding: 3,
   },
   circuloConteudo: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    gap: 1,
   },
   instrumentoTitulo: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: "700",
-    letterSpacing: 0.35,
-    color: "#FFFFFF",
+    letterSpacing: 0.4,
+    color: "rgba(255,255,255,0.88)",
   },
   bussola: { alignItems: "center", justifyContent: "center" },
   bussolaCentro: { position: "absolute", alignItems: "center" },
   valorMedio: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    lineHeight: 22,
-  },
-  unidade: { fontSize: 10, fontWeight: "500", color: ios.rotuloSec },
-  valor: { fontSize: 27, fontWeight: "700", color: "#FFFFFF", marginTop: 2 },
-  unidadeGrande: {
-    fontSize: 11,
-    fontWeight: "500",
-    color: ios.rotuloSec,
-    marginTop: -2,
-  },
-  nota: { fontSize: 10, fontWeight: "500", color: ios.rotuloSec },
-  boletins: { flexDirection: "row", gap: 10 },
-  boletim: {
-    flex: 1,
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    ...continuo,
-  },
-  boletimTexto: {
     fontSize: 14,
     fontWeight: "700",
     color: "#FFFFFF",
-    letterSpacing: 0.5,
+    lineHeight: 15,
+  },
+  unidade: { fontSize: 8.5, fontWeight: "500", color: ios.rotuloSec },
+  valor: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    lineHeight: 20,
+    marginTop: 1,
+  },
+  unidadeMini: {
+    fontSize: 9,
+    fontWeight: "500",
+    color: ios.rotuloSec,
+    lineHeight: 11,
+  },
+  nota: {
+    fontSize: 9.5,
+    fontWeight: "500",
+    color: ios.rotuloSec,
+    textAlign: "center",
+  },
+  boletins: { flexDirection: "row", alignItems: "center", gap: 6 },
+  boletim: {
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    ...continuo,
+  },
+  boletimTexto: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
   },
 });
