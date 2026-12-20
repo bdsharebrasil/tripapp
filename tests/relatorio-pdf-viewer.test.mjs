@@ -44,10 +44,10 @@ test("leitor nativo busca o PDF autenticado, exibe páginas e mantém download m
   assert.match(nativeViewer, /accessibilityLabel="Baixar arquivo PDF"/);
 });
 
-test("dependências nativas e arquitetura exigida estão declaradas", () => {
+test("dependências nativas estão declaradas sem configuração Expo inválida", () => {
   const pack = JSON.parse(packageFile);
   const expo = JSON.parse(appConfig).expo;
   assert.equal(pack.dependencies["react-native-better-pdf"], "1.3.0");
   assert.equal(pack.dependencies["react-native-nitro-modules"], "0.37.0");
-  assert.equal(expo.newArchEnabled, true);
+  assert.equal("newArchEnabled" in expo, false);
 });

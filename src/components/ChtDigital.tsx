@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import QRCode from "react-native-qrcode-svg";
 import {
   dataBr,
   situacaoCredencial,
@@ -10,10 +11,171 @@ import {
 } from "@/src/lib/perfil";
 import { Icon, Toque, tema } from "./ui";
 
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: tema.fundo,
+  },
+  topo: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  kicker: {
+    color: tema.suave,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+  },
+  titulo: {
+    color: tema.texto,
+    fontSize: 20,
+    fontWeight: "700",
+    marginTop: 4,
+  },
+  fechar: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cartao: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 16,
+    backgroundColor: tema.superficie,
+    borderWidth: 1,
+    borderColor: tema.borda,
+    borderRadius: 16,
+  },
+  cabecalhoCartao: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  orgao: {
+    color: tema.suave,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  orgaoAnac: {
+    color: tema.texto,
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  selo: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: tema.destaque,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  seloTexto: {
+    color: tema.destaque,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  linha: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  campo: {
+    flex: 1,
+    gap: 2,
+    marginBottom: 12,
+  },
+  campoRotulo: {
+    color: tema.suave,
+    fontSize: 11,
+  },
+  campoValor: {
+    color: tema.texto,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  campoDestaque: {
+    fontSize: 18,
+  },
+  linhaCht: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: tema.borda,
+  },
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  pillTexto: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+  vazio: {
+    color: tema.suave,
+    fontSize: 13,
+    paddingVertical: 20,
+    textAlign: "center",
+  },
+  qrBox: {
+    alignItems: "center",
+  },
+  qrFrame: {
+    padding: 4,
+    backgroundColor: "#FFFFFF",
+  },
+  qrLegenda: {
+    color: tema.suave,
+    fontSize: 12,
+    marginTop: 12,
+    textAlign: "center",
+  },
+  trilho: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginTop: 16,
+    gap: 6,
+  },
+  trilhoItem: {
+    flex: 1,
+    minWidth: 0,
+    height: 52,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: tema.borda,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trilhoAtivo: {
+    backgroundColor: tema.destaque,
+    borderColor: tema.destaque,
+  },
+  trilhoTexto: {
+    color: tema.texto,
+    fontSize: 11,
+    marginTop: 4,
+  },
+  rodape: {
+    color: tema.suave,
+    fontSize: 11,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    textAlign: "center",
+  },
+});
+
 const SECOES = [
   { rotulo: "Identificação", icone: "user" },
   { rotulo: "Habilitações", icone: "file-text" },
   { rotulo: "CMA", icone: "activity" },
+  { rotulo: "QR Code", icone: "shield" },
 ] as const;
 
 const COR_NIVEL: Record<NivelValidade, string> = {
@@ -27,6 +189,7 @@ type Props = {
   nome: string;
   funcao: string;
   canac?: string | null;
+  qrPayload?: string | null;
   habilitacoes: Credencial[];
   cma: NonNullable<PerfilCompleto["cma"]> | null;
   secaoInicial: number;
@@ -37,12 +200,14 @@ export function ChtDigital({
   nome,
   funcao,
   canac,
+  qrPayload,
   habilitacoes,
   cma,
   secaoInicial,
   aoFechar,
 }: Props) {
   const [secao, setSecao] = useState(secaoInicial);
+  const payloadLimpo = qrPayload?.trim() || "";
 
   return (
     <Modal visible animationType="slide" onRequestClose={aoFechar}>
@@ -84,7 +249,9 @@ export function ChtDigital({
               </View>
               <Campo
                 rotulo="Habilitações"
-                valor={habilitacoes.map((h) => h.tipo_habilitacao).join(" · ") || "—"}
+                valor={
+                  habilitacoes.map((h) => h.tipo_habilitacao).join(" · ") || "—"
+                }
               />
             </>
           )}
@@ -111,6 +278,31 @@ export function ChtDigital({
             ) : (
               <Text style={styles.vazio}>Nenhum CMA cadastrado.</Text>
             ))}
+
+          {secao === 3 && (
+            <View style={styles.qrBox}>
+              {payloadLimpo ? (
+                <>
+                  <View style={styles.qrFrame}>
+                    <QRCode
+                      value={payloadLimpo}
+                      size={188}
+                      color="#0B253A"
+                      backgroundColor="#FFFFFF"
+                      quietZone={10}
+                    />
+                  </View>
+                  <Text style={styles.qrLegenda}>
+                    Aponte o leitor para validar no portal oficial da ANAC.
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.vazio}>
+                  QR Code da CHT ainda não cadastrado para este tripulante.
+                </Text>
+              )}
+            </View>
+          )}
         </View>
 
         <View style={styles.trilho}>
@@ -126,7 +318,7 @@ export function ChtDigital({
               >
                 <Icon
                   name={item.icone}
-                  size={16}
+                  size={15}
                   color={ativo ? "#141106" : tema.texto}
                 />
                 <Text
@@ -193,96 +385,3 @@ function LinhaCht({
     </View>
   );
 }
-
-const INK = "#0B253A";
-const INK_SUAVE = "#3E637D";
-const AZUL = "#0077B6";
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: tema.fundo, paddingHorizontal: 20 },
-  topo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingTop: 8,
-    paddingBottom: 18,
-  },
-  kicker: {
-    fontSize: 10,
-    letterSpacing: 1.2,
-    fontWeight: "800",
-    color: tema.destaque,
-  },
-  titulo: { fontSize: 20, fontWeight: "800", color: tema.texto, marginTop: 2 },
-  fechar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: tema.superficie,
-    borderWidth: 1,
-    borderColor: tema.borda,
-  },
-  cartao: {
-    backgroundColor: "#EBF6FB",
-    borderRadius: 22,
-    padding: 18,
-    gap: 14,
-    borderWidth: 1,
-    borderColor: "rgba(0, 119, 182, 0.25)",
-  },
-  cabecalhoCartao: { flexDirection: "row", alignItems: "center", gap: 10 },
-  orgao: { fontSize: 9, fontWeight: "800", color: INK },
-  orgaoAnac: { fontSize: 9, fontWeight: "800", color: AZUL, marginTop: 2 },
-  selo: {
-    backgroundColor: AZUL,
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  seloTexto: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
-  campo: { gap: 2 },
-  campoRotulo: { fontSize: 11, color: INK_SUAVE },
-  campoValor: { fontSize: 14, fontWeight: "700", color: INK },
-  campoDestaque: { fontSize: 18 },
-  linha: { flexDirection: "row", gap: 16 },
-  linhaCht: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(0, 119, 182, 0.18)",
-  },
-  pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  pillTexto: { fontSize: 10, fontWeight: "800", letterSpacing: 0.4 },
-  vazio: { fontSize: 13, color: INK_SUAVE },
-  trilho: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 18,
-  },
-  trilhoItem: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    height: 44,
-    paddingHorizontal: 8,
-    borderRadius: 999,
-    backgroundColor: tema.superficie,
-    borderWidth: 1,
-    borderColor: tema.borda,
-  },
-  trilhoAtivo: { backgroundColor: tema.destaque, borderColor: tema.destaque },
-  trilhoTexto: { fontSize: 12, fontWeight: "700", color: tema.texto },
-  rodape: {
-    marginTop: 16,
-    marginBottom: 12,
-    textAlign: "center",
-    fontSize: 12,
-    color: tema.suave,
-  },
-});

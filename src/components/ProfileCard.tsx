@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   Image,
   StyleSheet,
@@ -8,24 +8,20 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Svg, {
-  Defs,
-  LinearGradient as GradienteSvg,
-  Rect,
-  Stop,
-} from "react-native-svg";
 import { Icon, Toque, tema, type Icone } from "./ui";
 
-const AZUL_CELESTE = "#38BDF8";
+const CHAMPAGNE = "#E8B84B";
+const AZUL_CELESTE = "#4C9AFF";
 const LOGO_SHARE_BRASIL =
   "https://cdn.builder.io/api/v1/image/assets%2Ff87caaba7ef14b05acc7833f61a60b61%2F86098ecb47df4d5998487df490978f19?format=webp&width=800&height=1200";
-const ALTURA_CAPA = 112;
+const ALTURA_CAPA = 116;
 
 export type ProfileStat = { rotulo: string; valor: string };
 export type ProfileLink = {
   rotulo: string;
   icone?: Icone;
   onClick: () => void;
+  destaque?: boolean;
   estilo?: StyleProp<ViewStyle>;
 };
 
@@ -48,40 +44,24 @@ export function ProfileCardFull({
   avatar,
   style,
 }: ProfileCardFullProps) {
-  const [larguraCapa, setLarguraCapa] = useState(0);
-
   return (
     <View style={[styles.cartao, style]}>
       <View style={styles.cartaoInterno}>
-        <View
-          style={styles.capa}
-          onLayout={(e) => setLarguraCapa(e.nativeEvent.layout.width)}
-        >
-          {larguraCapa > 0 && (
-            <Svg
-              style={StyleSheet.absoluteFill}
-              width={larguraCapa}
-              height={ALTURA_CAPA}
-            >
-              <Defs>
-                <GradienteSvg id="capa-perfil-base" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0" stopColor="#18314D" />
-                  <Stop offset="1" stopColor="#102338" />
-                </GradienteSvg>
-              </Defs>
-              <Rect
-                width={larguraCapa}
-                height={ALTURA_CAPA}
-                fill="url(#capa-perfil-base)"
-              />
-            </Svg>
-          )}
+        <View style={styles.capa}>
+          <LinearGradient
+            colors={["#14283E", "#0C1928", "#0B1520"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.capaBrilho} />
           <Image
             source={{ uri: LOGO_SHARE_BRASIL }}
             style={styles.logoCapa}
             resizeMode="contain"
             accessibilityLabel="Logo Share Brasil"
           />
+
           <View style={styles.avatarExterno}>
             <View style={styles.avatarBorda}>
               <View style={styles.avatarInterno}>
@@ -123,20 +103,37 @@ export function ProfileCardFull({
 
           {links.length > 0 && (
             <View style={styles.linhaLinks}>
-              {links.map((link) => (
-                <Toque
-                  key={link.rotulo}
-                  accessibilityRole="button"
-                  accessibilityLabel={link.rotulo}
-                  onPress={link.onClick}
-                  style={[styles.chip, link.estilo]}
-                >
-                  <Icon name={link.icone ?? "link"} size={16} color={AZUL_CELESTE} />
-                  <Text style={styles.chipTexto} numberOfLines={1}>
-                    {link.rotulo}
-                  </Text>
-                </Toque>
-              ))}
+              {links.map((link) => {
+                const primario = Boolean(link.destaque);
+                return (
+                  <Toque
+                    key={link.rotulo}
+                    accessibilityRole="button"
+                    accessibilityLabel={link.rotulo}
+                    onPress={link.onClick}
+                    style={[
+                      styles.botao,
+                      primario ? styles.botaoPrimario : styles.botaoSecundario,
+                      link.estilo,
+                    ]}
+                  >
+                    <Icon
+                      name={link.icone ?? "external-link"}
+                      size={16}
+                      color={primario ? "#141106" : AZUL_CELESTE}
+                    />
+                    <Text
+                      style={[
+                        styles.botaoTexto,
+                        primario && styles.botaoTextoPrimario,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {link.rotulo}
+                    </Text>
+                  </Toque>
+                );
+              })}
             </View>
           )}
         </View>
@@ -161,7 +158,7 @@ export function ProfileCardCompact({
   return (
     <View style={[styles.compacto, style]}>
       <LinearGradient
-        colors={["#214266", "#12263C"]}
+        colors={["#213C58", "#102133"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.compactoAvatar}
@@ -205,108 +202,138 @@ function extrairIniciais(nome: string) {
 
 const styles = StyleSheet.create({
   cartao: {
-    backgroundColor: tema.superficie,
-    borderRadius: 24,
+    backgroundColor: "#132230",
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: tema.borda,
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    borderColor: "rgba(255, 255, 255, 0.10)",
+    shadowColor: "#02070D",
+    shadowOpacity: 0.45,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
   },
-  cartaoInterno: { borderRadius: 23, overflow: "hidden" },
-  capa: { height: ALTURA_CAPA },
+  cartaoInterno: { borderRadius: 27, overflow: "hidden" },
+  capa: { height: ALTURA_CAPA, backgroundColor: "#0D1A29" },
+  capaBrilho: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(76, 154, 255, 0.05)",
+  },
   logoCapa: {
     position: "absolute",
-    right: 12,
-    top: 4,
-    width: 130,
-    height: ALTURA_CAPA - 8,
+    right: 14,
+    top: 8,
+    width: 126,
+    height: ALTURA_CAPA - 16,
+    opacity: 0.9,
   },
-  avatarExterno: { position: "absolute", left: 18, bottom: -32, zIndex: 1 },
+  avatarExterno: { position: "absolute", left: 20, bottom: -34, zIndex: 2 },
   avatarBorda: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    padding: 4,
-    backgroundColor: tema.superficie,
+    width: 76,
+    height: 76,
+    borderRadius: 26,
+    padding: 3,
+    backgroundColor: "#132230",
+    borderWidth: 1,
+    borderColor: "rgba(232, 184, 75, 0.35)",
   },
   avatarInterno: {
     flex: 1,
-    borderRadius: 32,
+    borderRadius: 23,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#1B3A5C",
+    backgroundColor: "#19314A",
   },
   iniciais: {
     fontFamily: "Inter_700Bold",
     fontSize: 22,
-    color: tema.destaque,
+    color: CHAMPAGNE,
   },
   corpo: {
-    paddingHorizontal: 18,
-    paddingTop: 42,
-    paddingBottom: 18,
-    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 46,
+    paddingBottom: 20,
+    gap: 14,
   },
-  identidade: { gap: 2 },
+  identidade: { gap: 3 },
   nome: {
     fontFamily: "Inter_700Bold",
-    fontSize: 21,
-    color: tema.texto,
+    fontSize: 22,
+    letterSpacing: -0.4,
+    color: "#F4F7FA",
   },
   cargo: {
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_600SemiBold",
     fontSize: 12,
-    color: tema.destaque,
+    letterSpacing: 0.2,
+    color: CHAMPAGNE,
   },
   bio: {
-    fontSize: 12,
+    fontSize: 13,
     lineHeight: 19,
-    color: tema.suave,
+    color: "#A9BACB",
   },
   estatisticas: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0A1422",
-    borderRadius: 16,
-    paddingVertical: 12,
+    backgroundColor: "#0B1520",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
+    paddingVertical: 13,
     paddingHorizontal: 8,
   },
-  estatistica: { flex: 1, alignItems: "center", gap: 2 },
+  estatistica: { flex: 1, alignItems: "center", gap: 3 },
   estatisticaValor: {
     fontFamily: "Inter_700Bold",
     fontSize: 18,
-    color: tema.texto,
+    letterSpacing: -0.3,
+    color: "#F4F7FA",
   },
   estatisticaRotulo: {
     fontFamily: "Inter_500Medium",
     fontSize: 10,
-    color: tema.suave,
+    letterSpacing: 0.4,
+    color: "#7D93B0",
   },
-  divisor: { width: 1, height: 28, backgroundColor: tema.borda },
+  divisor: {
+    width: StyleSheet.hairlineWidth,
+    height: 30,
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
   linhaLinks: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: 10,
+    marginTop: 2,
   },
-  chip: {
+  botao: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    height: 48,
+    justifyContent: "center",
+    gap: 7,
+    height: 46,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: tema.borda,
   },
-  chipTexto: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 12,
-    color: tema.texto,
+  botaoPrimario: {
+    backgroundColor: CHAMPAGNE,
+  },
+  botaoSecundario: {
+    backgroundColor: "#182B3E",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.10)",
+  },
+  botaoTexto: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    letterSpacing: -0.1,
+    color: "#F4F7FA",
+  },
+  botaoTextoPrimario: {
+    fontFamily: "Inter_700Bold",
+    color: "#141106",
   },
   compacto: {
     flexDirection: "row",
@@ -314,15 +341,15 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 20,
-    backgroundColor: tema.superficie,
+    borderRadius: 22,
+    backgroundColor: "#132230",
     borderWidth: 1,
-    borderColor: tema.borda,
+    borderColor: "rgba(255, 255, 255, 0.09)",
   },
   compactoAvatar: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -335,23 +362,22 @@ const styles = StyleSheet.create({
   compactoNome: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 14,
-    color: tema.texto,
+    color: "#F4F7FA",
   },
-  compactoCargo: { fontSize: 12, color: tema.suave },
+  compactoCargo: { fontSize: 12, color: "#A9BACB" },
   compactoBotao: {
-    height: 48,
-    marginLeft: 4,
+    height: 38,
     paddingHorizontal: 16,
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#132437",
+    backgroundColor: "#1D3248",
     borderWidth: 1,
-    borderColor: tema.borda,
+    borderColor: "rgba(255, 255, 255, 0.10)",
   },
   compactoBotaoTexto: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 12,
-    color: tema.texto,
+    color: "#F4F7FA",
   },
 });

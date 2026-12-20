@@ -27,7 +27,19 @@ export type PerfilCompleto = {
     voos_escalados?: number;
     ctm_abertos?: number;
   };
-  tripulante?: { id?: string; tipo_licenca?: string; canac?: string };
+  tripulante?: {
+    id?: string;
+    tipo_licenca?: string;
+    canac?: string;
+    cht_qr_payload?: string | null;
+    cht_qr_hash?: string | null;
+    cht_pdf_key?: string | null;
+    cht_emitida_em?: string | null;
+    cma_classe?: string | null;
+    cma_validade?: string | null;
+    cht_atualizada_em?: string | null;
+    cht_versao?: number;
+  };
   habilitacoes?: Credencial[];
   cma?: { id: string; classe: string | null; validade: string | null } | null;
   resumo_ferias?: {
