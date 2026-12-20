@@ -119,7 +119,7 @@ type LocalHome = {
 
 const MENU_NAVEGACAO: { titulo: string; icone: Icone; path: Href }[] = [
   { titulo: "Início", icone: "home", path: "/(tabs)" },
-  { titulo: "Meus voos", icone: "airplane", path: "/(tabs)/agenda" },
+  { titulo: "Voos", icone: "airplane", path: "/(tabs)/agenda" },
   {
     titulo: "Diário de bordo",
     icone: "book-open",
