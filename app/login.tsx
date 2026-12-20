@@ -16,7 +16,9 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Icon } from "./ui";
+import { useRouter } from "expo-router";
+import { Icon } from "@/src/components/ui";
+import { signIn } from "@/src/lib/session";
 
 const CORES = {
   midnight: "#090F1A",
@@ -67,7 +69,7 @@ export function LoginScreen({
   aoSolicitarBiometria,
 }: LoginScreenProps) {
   const insets = useSafeAreaInsets();
-  const senhaInputRef = useRef<TextInput>(null);
+  const senhaInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const [usuario, setUsuario] = useState("");
   const [senha, setSenha] = useState("");
@@ -446,7 +448,7 @@ const s = StyleSheet.create({
     backgroundColor: CORES.midnight,
   },
   fill: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   heroWrap: {
     position: "absolute",
@@ -654,7 +656,7 @@ const s = StyleSheet.create({
     color: CORES.textPrimary,
   },
   loaderOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(9, 15, 26, 0.72)",
     alignItems: "center",
     justifyContent: "center",
@@ -675,3 +677,53 @@ const s = StyleSheet.create({
     color: CORES.textPrimary,
   },
 });
+
+const DOMINIO_EMAIL = "@share-brasil.com";
+
+function mensagemErroLogin(causa: unknown): string {
+  const mensagem = causa instanceof Error ? causa.message.toLowerCase() : "";
+  if (/network|fetch|timeout|failed to connect/.test(mensagem)) {
+    return "Sem conexão. Verifique sua internet e tente de novo.";
+  }
+  if (
+    /invalid login|invalid.*credential|wrong password|user not found|usuario_ou_senha/.test(
+      mensagem,
+    )
+  ) {
+    return "Usuário ou senha incorretos.";
+  }
+  return "Não foi possível entrar. Confira seus dados e tente novamente.";
+}
+
+export default function LoginRoute() {
+  const router = useRouter();
+  const [autenticando, setAutenticando] = useState(false);
+  const [loginConcluido, setLoginConcluido] = useState(false);
+  const [erroLogin, setErroLogin] = useState<string | null>(null);
+
+  const aoEntrar = async (emailCompleto: string, senha: string) => {
+    setErroLogin(null);
+    setAutenticando(true);
+    try {
+      await signIn(emailCompleto.replace(DOMINIO_EMAIL, ""), senha);
+      setLoginConcluido(true);
+    } catch (causa) {
+      setErroLogin(mensagemErroLogin(causa));
+    } finally {
+      setAutenticando(false);
+    }
+  };
+
+  return (
+    <LoginScreen
+      servidorConfigurado
+      autenticando={autenticando}
+      loginConcluido={loginConcluido}
+      erroLogin={erroLogin}
+      heroSource={require("../assets/images/hero-login.png")}
+      logoSource={require("../assets/images/share-logo.png")}
+      aoEntrar={aoEntrar}
+      aoConcluirDecolagem={() => router.replace("/(tabs)")}
+    />
+  );
+}
