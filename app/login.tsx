@@ -1,480 +1,693 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRouter } from "expo-router";
-import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, {
-  Easing,
-  FadeInDown,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import { Icon } from "./ui";
 
-import { signIn } from "@/src/lib/session";
-import { Icon, Toque } from "@/src/components/ui";
-import { InputSenhaNativa } from "@/src/components/InputSenhaNativa";
-
-const EMAIL_DOMAIN = "share-brasil.com";
-const C = {
-  bg: "#0A1020",
-  bgMid: "#101A33",
-  bgEnd: "#141C2F",
-  card: "rgba(20,28,47,0.92)",
-  accent: "#F4C542",
-  accentPressed: "#FFD563",
-  onAccent: "#0A1020",
-  text: "#EBEDFC",
-  textSoft: "#D4D8EF",
-  textMuted: "#B7BED7",
-  danger: "#ff9aaa",
+const CORES = {
+  midnight: "#090F1A",
+  surface: "#111B2B",
+  surfaceElevated: "#172338",
+  border: "rgba(255, 255, 255, 0.12)",
+  gold: "#E0B45A",
+  goldInk: "#141106",
+  bgGoldSoft: "rgba(224, 180, 90, 0.12)",
+  bgSuccessSoft: "rgba(52, 211, 153, 0.12)",
+  statusSuccess: "#34D399",
+  bgErrorSoft: "rgba(248, 113, 113, 0.14)",
+  statusError: "#F87171",
+  textPrimary: "#F4F6FA",
+  textSecondary: "#A8B3C7",
+  textMuted: "#738099",
 };
-const REMEMBER_KEY = "sharebrasil.login.username";
-const FLIGHT_ROUTES = [
-  { y: 0.23, duration: 19000, delay: 0, size: 22, opacity: 0.34 },
-  { y: 0.48, duration: 27000, delay: 5000, size: 16, opacity: 0.2 },
-  { y: 0.72, duration: 23000, delay: 2000, size: 18, opacity: 0.25 },
-  { y: 0.13, duration: 31000, delay: 9000, size: 14, opacity: 0.16 },
-  { y: 0.86, duration: 25000, delay: 12000, size: 20, opacity: 0.22 },
-];
 
-function isValidUsername(value: string): boolean {
-  return value.length > 0 && !/[\s@]/.test(value);
+interface LoginScreenProps {
+  servidorConfigurado: boolean;
+  autenticando: boolean;
+  loginConcluido: boolean;
+  erroLogin?: string | null;
+  biometriaHabilitada?: boolean;
+  heroSource?: number | { uri: string };
+  logoSource?: number | { uri: string };
+  aoEntrar: (emailCompleto: string, senha: string) => void | Promise<void>;
+  aoConcluirDecolagem: () => void;
+  aoSolicitarBiometria?: (emailCompleto: string, senha: string) => Promise<boolean>;
 }
 
-function FlightPlane({
-  y,
-  duration,
-  delay,
-  size,
-  opacity,
-  screenW,
-  screenH,
-}: (typeof FLIGHT_ROUTES)[number] & { screenW: number; screenH: number }) {
-  const progress = useSharedValue(0);
-  useEffect(() => {
-    progress.value = withDelay(
-      delay,
-      withRepeat(withTiming(1, { duration, easing: Easing.linear }), -1, false),
-    );
-  }, [delay, duration, progress]);
-  const style = useAnimatedStyle(() => {
-    const p = progress.value;
-    const fade = p < 0.15 ? p / 0.15 : p > 0.85 ? (1 - p) / 0.15 : 1;
-    return {
-      opacity: fade * opacity,
-      transform: [
-        { translateX: -40 + p * (screenW + 80) },
-        { rotate: "90deg" },
-      ],
-    };
-  });
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[{ position: "absolute", left: 0, top: screenH * y }, style]}
-    >
-      <Icon name="airplane" size={size} color={C.accent} />
-    </Animated.View>
-  );
+function normalizarEmailShareBrasil(valor: string): string {
+  const limpo = valor.trim().toLowerCase();
+  if (!limpo) return "";
+  return limpo.includes("@") ? limpo : `${limpo}@share-brasil.com`;
 }
 
-export default function LoginScreen() {
-  const router = useRouter();
+export function LoginScreen({
+  servidorConfigurado,
+  autenticando,
+  loginConcluido,
+  erroLogin,
+  biometriaHabilitada = false,
+  heroSource,
+  logoSource,
+  aoEntrar,
+  aoConcluirDecolagem,
+  aoSolicitarBiometria,
+}: LoginScreenProps) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [userFocused, setUserFocused] = useState(false);
-  const [passFocused, setPassFocused] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const busyRef = useRef(false);
+  const senhaInputRef = useRef<TextInput>(null);
+
+  const [usuario, setUsuario] = useState("");
+  const [senha, setSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [decolando, setDecolando] = useState(false);
+
+  const progressoVoo = useRef(new Animated.Value(0)).current;
+  const concluidoRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    void AsyncStorage.getItem(REMEMBER_KEY)
-      .then((saved) => {
-        if (active && saved) {
-          setUsername(saved);
-          setRemember(true);
+    if (erroLogin && erroLogin.trim().length > 0) {
+      setDecolando(false);
+      concluidoRef.current = false;
+      progressoVoo.setValue(0);
+      return;
+    }
+
+    if (loginConcluido && !autenticando && !concluidoRef.current) {
+      concluidoRef.current = true;
+      setDecolando(true);
+
+      void Haptics.selectionAsync();
+
+      Animated.timing(progressoVoo, {
+        toValue: 1,
+        duration: 850,
+        easing: Easing.bezier(0.4, 0, 0.2, 1),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) {
+          aoConcluirDecolagem();
         }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+      });
+    }
+  }, [autenticando, loginConcluido, erroLogin, aoConcluirDecolagem, progressoVoo]);
 
-  const fail = (message: string) => {
-    setError(message);
-    void Haptics.notificationAsync(
-      Haptics.NotificationFeedbackType.Error,
-    ).catch(() => undefined);
+  const bloqueado = autenticando || decolando;
+  const emailCompleto = normalizarEmailShareBrasil(usuario);
+
+  const handleSubmit = () => {
+    if (bloqueado) return;
+    const alvo = emailCompleto || usuario.trim();
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void aoEntrar(alvo, senha);
   };
-  const submit = async () => {
-    if (busyRef.current) return;
-    const user = username.trim();
-    if (!user || !password) {
-      fail("Preencha usuário e senha para continuar.");
-      return;
-    }
-    if (!isValidUsername(user)) {
-      fail("Informe apenas o usuário, sem espaços ou @.");
-      return;
-    }
 
-    busyRef.current = true;
-    setSubmitting(true);
-    setError(null);
-    try {
-      if (remember) await AsyncStorage.setItem(REMEMBER_KEY, user);
-      else await AsyncStorage.removeItem(REMEMBER_KEY);
-      await signIn(user.toLowerCase(), password);
-      void Haptics.notificationAsync(
-        Haptics.NotificationFeedbackType.Success,
-      ).catch(() => undefined);
-      router.replace("/(tabs)");
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message.toLowerCase() : "";
-      if (/network|fetch|timeout|failed to connect/.test(message)) {
-        fail("Sem conexão. Verifique sua internet e tente de novo.");
-      } else if (
-        /invalid login|invalid.*credential|wrong password|user not found|usuario_ou_senha/.test(
-          message,
-        )
-      ) {
-        fail("Usuário ou senha incorretos.");
-      } else {
-        fail("Não foi possível entrar. Confira seus dados e tente novamente.");
-      }
-    } finally {
-      busyRef.current = false;
-      setSubmitting(false);
+  const handleBiometria = async () => {
+    if (bloqueado || !aoSolicitarBiometria) return;
+    const alvo = emailCompleto || usuario.trim();
+    if (!alvo || !senha) return;
+    const ok = await aoSolicitarBiometria(alvo, senha);
+    if (ok) {
+      void aoEntrar(alvo, senha);
     }
   };
 
-  const canSubmit =
-    isValidUsername(username) && password.length > 0 && !submitting;
+  const aviaoTranslateX = progressoVoo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 420],
+  });
+  const aviaoTranslateY = progressoVoo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -480],
+  });
+  const aviaoScale = progressoVoo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.35],
+  });
+  const aviaoRotate = progressoVoo.interpolate({
+    inputRange: [0, 0.65, 1],
+    outputRange: ["0deg", "-14deg", "-14deg"],
+  });
+
+  const formOpacity = progressoVoo.interpolate({
+    inputRange: [0, 0.42, 1],
+    outputRange: [1, 0, 0],
+  });
+  const marcaTranslateY = progressoVoo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -60],
+  });
+  const cardTranslateY = progressoVoo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 80],
+  });
+  const telaOpacity = progressoVoo.interpolate({
+    inputRange: [0, 0.15, 1],
+    outputRange: [1, 1, 0.15],
+  });
+
+  const badgeTranslateX = progressoVoo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 189],
+  });
+  const badgeTranslateY = progressoVoo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -216],
+  });
+  const badgeOpacity = progressoVoo.interpolate({
+    inputRange: [0, 0.15, 0.85, 1],
+    outputRange: [0, 1, 1, 0],
+  });
+
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={[C.bg, C.bgMid, C.bgEnd]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      {!reduceMotion &&
-        FLIGHT_ROUTES.map((route, index) => (
-          <FlightPlane
-            key={index}
-            {...route}
-            screenW={width}
-            screenH={height}
-          />
-        ))}
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 18 },
+    <View style={s.root}>
+      <Animated.View style={[s.fill, { opacity: telaOpacity }]}>
+        {/* Hero / Fundo com efeito de decolagem */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            s.heroWrap,
+            {
+              height: decolando ? 480 : 310,
+              transform: [
+                { translateX: aviaoTranslateX },
+                { translateY: aviaoTranslateY },
+                { scale: aviaoScale },
+                { rotate: aviaoRotate },
+              ],
+            },
           ]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode={
-            Platform.OS === "ios" ? "interactive" : "on-drag"
-          }
-          showsVerticalScrollIndicator={false}
         >
-          <Animated.View
-            entering={
-              reduceMotion
-                ? undefined
-                : FadeInDown.duration(600).springify().damping(18)
-            }
-            style={styles.card}
-          >
+          {heroSource ? (
             <Image
-              source={require("../assets/images/logoshare.branco.png")}
-              style={styles.logo}
-              resizeMode="contain"
-              accessible
-              accessibilityLabel="Logo Share Brasil"
+              source={heroSource}
+              resizeMode="cover"
+              style={s.fill}
+              accessibilityLabel="Jato executivo Share Brasil decolando"
             />
-            <Text style={styles.subtitle} maxFontSizeMultiplier={1.5}>
-              Acesso ao Portal do Tripulante
-            </Text>
+          ) : (
+            <LinearGradient
+              colors={["#162642", "#0D1729", CORES.midnight]}
+              style={s.fill}
+            />
+          )}
+          <LinearGradient
+            colors={[
+              "rgba(9, 15, 26, 0.15)",
+              "rgba(9, 15, 26, 0.65)",
+              CORES.midnight,
+            ]}
+            style={s.fill}
+          />
+        </Animated.View>
 
-            <Text style={styles.label}>Usuário</Text>
-            <View style={[styles.field, userFocused && styles.fieldFocused]}>
-              <Icon
-                name="user"
-                size={20}
-                color={userFocused ? C.accent : "rgba(255,255,255,0.55)"}
-              />
-              <TextInput
-                value={username}
-                onChangeText={(value) => {
-                  setError(null);
-                  setUsername(value.replace(/[@\s]/g, "").toLowerCase());
-                }}
-                onFocus={() => setUserFocused(true)}
-                onBlur={() => setUserFocused(false)}
-                placeholder="seu.nome"
-                placeholderTextColor="rgba(255,255,255,0.55)"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="username"
-                textContentType="username"
-                returnKeyType="next"
-                editable={!submitting}
-                onSubmitEditing={() => passwordRef.current?.focus()}
-                accessibilityLabel="Usuário"
-                accessibilityHint={`Seu e-mail será ${username || "usuario"}@${EMAIL_DOMAIN}`}
-                style={styles.input}
-              />
-              <Text
-                style={styles.suffix}
-                adjustsFontSizeToFit
-                numberOfLines={1}
-              >
-                @{EMAIL_DOMAIN}
-              </Text>
-            </View>
-
-            <Text style={[styles.label, styles.passwordLabel]}>Senha</Text>
-            <View style={[styles.field, passFocused && styles.fieldFocused]}>
-              <Icon
-                name="lock"
-                size={20}
-                color={passFocused ? C.accent : "rgba(255,255,255,0.55)"}
-              />
-              <InputSenhaNativa
-                ref={passwordRef}
-                value={password}
-                onChangeText={(value) => {
-                  setError(null);
-                  setPassword(value);
-                }}
-                onFocus={() => setPassFocused(true)}
-                onBlur={() => setPassFocused(false)}
-                placeholder="••••••••"
-                placeholderTextColor="rgba(255,255,255,0.55)"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="current-password"
-                textContentType="password"
-                returnKeyType="go"
-                editable={!submitting}
-                onSubmitEditing={() => void submit()}
-                accessibilityLabel="Senha"
-                style={styles.input}
-                visible={showPassword}
-                onVisibleChange={setShowPassword}
-                corIcone="rgba(255,255,255,0.7)"
-              />
-            </View>
-
-            <Toque
-              onPress={() => setRemember((value) => !value)}
-              disabled={submitting}
-              style={styles.rememberRow}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: remember }}
-              accessibilityLabel="Lembrar meu acesso"
-            >
-              <View style={[styles.checkbox, remember && styles.checkboxOn]}>
-                {remember && <Icon name="check" size={15} color={C.onAccent} />}
-              </View>
-              <Text style={styles.rememberText}>Lembrar meu acesso</Text>
-            </Toque>
-
-            {error && (
-              <Text
-                style={styles.error}
-                accessibilityLiveRegion="polite"
-                accessibilityRole="alert"
-              >
-                {error}
-              </Text>
-            )}
-            <Toque
-              onPress={() => void submit()}
-              disabled={!canSubmit}
-              accessibilityRole="button"
-              accessibilityLabel="Entrar"
-              accessibilityState={{ disabled: !canSubmit, busy: submitting }}
-              style={({ pressed }) => [
-                styles.button,
-                !canSubmit && styles.buttonDisabled,
-                pressed && canSubmit && styles.buttonPressed,
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={s.fill}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              s.scrollContent,
+              {
+                paddingTop: insets.top + 92,
+                paddingBottom: insets.bottom + 28,
+              },
+            ]}
+          >
+            {/* Marca */}
+            <Animated.View
+              style={[
+                s.brandWrap,
+                {
+                  opacity: formOpacity,
+                  transform: [{ translateY: marcaTranslateY }],
+                },
               ]}
             >
-              {submitting ? (
-                <ActivityIndicator color={C.onAccent} />
-              ) : (
+              <View style={s.logoBox}>
+                {logoSource ? (
+                  <Image
+                    source={logoSource}
+                    resizeMode="contain"
+                    style={s.logoImg}
+                    accessibilityLabel="Logotipo Share Brasil"
+                  />
+                ) : (
+                  <Icon name="airplane" size={34} color={CORES.midnight} />
+                )}
+              </View>
+              <Text style={s.brandTitle}>Share Brasil</Text>
+              <Text style={s.brandSubtitle}>
+                ADMINISTRADORA DE COTAS DE AERONAVES
+              </Text>
+            </Animated.View>
+
+            {/* Card de Login */}
+            <Animated.View
+              style={[
+                s.card,
+                {
+                  opacity: formOpacity,
+                  transform: [{ translateY: cardTranslateY }],
+                },
+              ]}
+            >
+              <View style={s.cardHeader}>
+                <Text style={s.cardTitle}>Portal da Tripulação</Text>
+                <Text style={s.cardDescription}>
+                  Autenticação segura via Supabase Auth. Nenhuma credencial do
+                  SIGMA é armazenada neste aparelho.
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  s.statusBanner,
+                  servidorConfigurado ? s.statusOk : s.statusWarn,
+                ]}
+              >
+                <Icon
+                  name={servidorConfigurado ? "shield" : "warning"}
+                  size={16}
+                  color={
+                    servidorConfigurado ? CORES.statusSuccess : CORES.gold
+                  }
+                />
                 <Text
                   style={[
-                    styles.buttonText,
-                    !canSubmit && styles.buttonTextDisabled,
+                    s.statusText,
+                    {
+                      color: servidorConfigurado
+                        ? CORES.statusSuccess
+                        : CORES.gold,
+                    },
                   ]}
                 >
-                  Entrar
+                  {servidorConfigurado
+                    ? "Chaves de API detectadas — conexão automática ativa."
+                    : "Aguardando API_BASE_URL, SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY no ambiente de build."}
                 </Text>
-              )}
-            </Toque>
-          </Animated.View>
-          <Text style={styles.footer} maxFontSizeMultiplier={1.5}>
-            Share Brasil · Portal do Tripulante
-          </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+              </View>
+
+              {/* Usuário */}
+              <View style={s.fieldGroup}>
+                <Text style={s.label}>Usuário Share Brasil</Text>
+                <View style={s.inputBox}>
+                  <Icon name="mail" size={18} color={CORES.gold} />
+                  <TextInput
+                    value={usuario}
+                    onChangeText={setUsuario}
+                    editable={!bloqueado}
+                    placeholder="nome.sobrenome"
+                    placeholderTextColor={CORES.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    returnKeyType="next"
+                    onSubmitEditing={() => senhaInputRef.current?.focus()}
+                    style={s.input}
+                  />
+                  {!usuario.includes("@") && (
+                    <View style={s.domainPill}>
+                      <Text style={s.domainPillText}>@share-brasil.com</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={s.helper}>
+                  {usuario.trim().length === 0
+                    ? "ex.: nome.sobrenome@share-brasil.com"
+                    : `Login com: ${emailCompleto}`}
+                </Text>
+              </View>
+
+              {/* Senha */}
+              <View style={s.fieldGroup}>
+                <Text style={s.label}>Senha</Text>
+                <View style={s.inputBox}>
+                  <Icon name="lock" size={18} color={CORES.gold} />
+                  <TextInput
+                    ref={senhaInputRef}
+                    value={senha}
+                    onChangeText={setSenha}
+                    editable={!bloqueado}
+                    placeholder="••••••••"
+                    placeholderTextColor={CORES.textMuted}
+                    secureTextEntry={!mostrarSenha}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSubmit}
+                    style={s.input}
+                  />
+                  <Pressable
+                    onPress={() => setMostrarSenha((prev) => !prev)}
+                    hitSlop={10}
+                    accessibilityLabel={
+                      mostrarSenha ? "Ocultar senha" : "Mostrar senha"
+                    }
+                  >
+                    <Icon
+                      name={mostrarSenha ? "eyeOff" : "eye"}
+                      size={18}
+                      color={CORES.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+
+              {erroLogin ? (
+                <View style={s.errorBox}>
+                  <Text style={s.errorText}>{erroLogin}</Text>
+                </View>
+              ) : null}
+
+              <Pressable
+                onPress={handleSubmit}
+                disabled={bloqueado}
+                style={({ pressed }) => [
+                  s.primaryBtn,
+                  bloqueado && s.btnDisabled,
+                  pressed && !bloqueado && s.btnPressed,
+                ]}
+              >
+                <Text style={s.primaryBtnText}>
+                  {decolando
+                    ? "Decolando..."
+                    : autenticando
+                      ? "Autenticando..."
+                      : "Entrar no Portal"}
+                </Text>
+              </Pressable>
+
+              {biometriaHabilitada &&
+                aoSolicitarBiometria &&
+                usuario.trim().length > 0 &&
+                senha.length > 0 && (
+                  <Pressable
+                    onPress={() => void handleBiometria()}
+                    disabled={bloqueado}
+                    style={({ pressed }) => [
+                      s.secondaryBtn,
+                      bloqueado && s.btnDisabled,
+                      pressed && !bloqueado && s.btnPressed,
+                    ]}
+                  >
+                    <Icon name="fingerprint" size={19} color={CORES.gold} />
+                    <Text style={s.secondaryBtnText}>
+                      Confirmar com biometria / Face ID
+                    </Text>
+                  </Pressable>
+                )}
+            </Animated.View>
+
+            <Animated.View style={[s.footerNote, { opacity: formOpacity }]}>
+              <Icon name="shield" size={13} color={CORES.textMuted} />
+              <Text style={s.footerText}>
+                Sessão protegida via SecureStore / Keychain · Supabase Auth
+              </Text>
+            </Animated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Animated.View>
+
+      {/* Badge flutuante durante a decolagem */}
+      {decolando && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            s.takeoffBadge,
+            {
+              opacity: badgeOpacity,
+              transform: [
+                { translateX: badgeTranslateX },
+                { translateY: badgeTranslateY },
+              ],
+            },
+          ]}
+        >
+          <Icon name="airplane" size={20} color={CORES.gold} />
+          <Text style={s.takeoffText}>Decolando para o portal...</Text>
+        </Animated.View>
+      )}
+
+      {/* Overlay de autenticação */}
+      {autenticando && !decolando && (
+        <View style={s.loaderOverlay}>
+          <View style={s.loaderCard}>
+            <ActivityIndicator size="large" color={CORES.gold} />
+            <Text style={s.loaderText}>Autenticando tripulante</Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  root: { flex: 1, backgroundColor: C.bg },
-  scroll: {
+const s = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: CORES.midnight,
+  },
+  fill: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  heroWrap: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: "hidden",
+  },
+  scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
-    alignItems: "center",
     paddingHorizontal: 20,
+    alignItems: "center",
+  },
+  brandWrap: {
+    alignItems: "center",
+    marginBottom: 22,
+  },
+  logoBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
+    shadowColor: "#000000",
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+  },
+  logoImg: {
+    width: "100%",
+    height: "100%",
+  },
+  brandTitle: {
+    marginTop: 14,
+    fontSize: 30,
+    fontWeight: "700",
+    color: CORES.textPrimary,
+  },
+  brandSubtitle: {
+    marginTop: 2,
+    fontSize: 11,
+    letterSpacing: 0.7,
+    color: CORES.gold,
   },
   card: {
     width: "100%",
-    maxWidth: 440,
-    borderRadius: 28,
+    maxWidth: 520,
+    borderRadius: 24,
+    padding: 20,
+    backgroundColor: "rgba(17, 27, 43, 0.96)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.16)",
-    backgroundColor: C.card,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
+    borderColor: CORES.border,
+    gap: 14,
   },
-  logo: { alignSelf: "center", height: 82, width: 230, marginBottom: 4 },
-  subtitle: {
-    textAlign: "center",
-    color: C.textMuted,
-    fontFamily: "Inter_400Regular",
-    fontSize: 15,
-    marginTop: 2,
-    marginBottom: 28,
+  cardHeader: {
+    gap: 4,
   },
-  label: {
-    color: C.textSoft,
-    fontFamily: "Inter_500Medium",
-    fontSize: 15,
-    marginBottom: 8,
-    marginLeft: 4,
+  cardTitle: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: CORES.textPrimary,
   },
-  passwordLabel: { marginTop: 18 },
-  field: {
-    minHeight: 58,
+  cardDescription: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: CORES.textSecondary,
+  },
+  statusBanner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    borderRadius: 16,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    backgroundColor: "rgba(255,255,255,0.07)",
-    paddingHorizontal: 16,
   },
-  fieldFocused: {
-    borderColor: "rgba(244,197,66,0.8)",
-    backgroundColor: "rgba(255,255,255,0.1)",
+  statusOk: {
+    backgroundColor: CORES.bgSuccessSoft,
+    borderColor: "rgba(52, 211, 153, 0.38)",
+  },
+  statusWarn: {
+    backgroundColor: CORES.bgGoldSoft,
+    borderColor: "rgba(224, 180, 90, 0.38)",
+  },
+  statusText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  fieldGroup: {
+    gap: 6,
+  },
+  label: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: CORES.textSecondary,
+  },
+  inputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: CORES.surfaceElevated,
+    borderWidth: 1,
+    borderColor: CORES.border,
   },
   input: {
     flex: 1,
-    minWidth: 0,
-    color: C.text,
-    fontFamily: "Inter_400Regular",
-    fontSize: 16,
-    minHeight: 56,
+    fontSize: 15,
+    color: CORES.textPrimary,
     paddingVertical: 12,
   },
-  suffix: {
-    color: "#B7BED7",
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    maxWidth: 140,
+  domainPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: "rgba(9, 15, 26, 0.75)",
   },
-  rememberRow: {
+  domainPillText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: CORES.gold,
+  },
+  helper: {
+    fontSize: 11.5,
+    color: CORES.textMuted,
+  },
+  errorBox: {
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: CORES.bgErrorSoft,
+    borderWidth: 1,
+    borderColor: "rgba(248, 113, 113, 0.45)",
+  },
+  errorText: {
+    fontSize: 12.5,
+    color: CORES.statusError,
+  },
+  primaryBtn: {
+    height: 54,
+    borderRadius: 16,
+    backgroundColor: CORES.gold,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: CORES.goldInk,
+  },
+  secondaryBtn: {
+    height: 50,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: CORES.border,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginTop: 16,
-    paddingHorizontal: 4,
-    minHeight: 48,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.45)",
-    backgroundColor: "rgba(255,255,255,0.05)",
-    alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
-  checkboxOn: { backgroundColor: C.accent, borderColor: C.accent },
-  rememberText: {
-    color: C.textMuted,
-    fontFamily: "Inter_500Medium",
-    fontSize: 14,
+  secondaryBtnText: {
+    fontSize: 13.5,
+    fontWeight: "600",
+    color: CORES.textPrimary,
   },
-  error: {
-    color: C.danger,
-    fontFamily: "Inter_500Medium",
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 8,
-    marginLeft: 4,
+  btnDisabled: {
+    opacity: 0.55,
   },
-  button: {
-    minHeight: 58,
-    borderRadius: 16,
-    backgroundColor: C.accent,
-    alignItems: "center",
-    justifyContent: "center",
+  btnPressed: {
+    transform: [{ scale: 0.99 }],
+  },
+  footerNote: {
     marginTop: 18,
-    paddingHorizontal: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
-  buttonDisabled: { backgroundColor: "rgba(255,255,255,0.17)" },
-  buttonPressed: { backgroundColor: C.accentPressed },
-  buttonText: {
-    color: C.onAccent,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 17,
-  },
-  buttonTextDisabled: { color: "#B7BED7" },
-  footer: {
-    color: "#B7BED7",
-    fontFamily: "Inter_400Regular",
+  footerText: {
     fontSize: 12,
-    textAlign: "center",
-    marginTop: 20,
+    color: CORES.textMuted,
+  },
+  takeoffBadge: {
+    position: "absolute",
+    alignSelf: "center",
+    top: "46%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: "rgba(17, 27, 43, 0.94)",
+    borderWidth: 1,
+    borderColor: "rgba(224, 180, 90, 0.7)",
+    elevation: 16,
+  },
+  takeoffText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: CORES.textPrimary,
+  },
+  loaderOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(9, 15, 26, 0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loaderCard: {
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+    borderRadius: 20,
+    backgroundColor: CORES.surface,
+    borderWidth: 1,
+    borderColor: CORES.border,
+    alignItems: "center",
+    gap: 12,
+  },
+  loaderText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: CORES.textPrimary,
   },
 });
