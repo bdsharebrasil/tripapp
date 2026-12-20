@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Modal, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
 import {
@@ -10,6 +10,9 @@ import {
   type PerfilCompleto,
 } from "@/src/lib/perfil";
 import { Icon, Toque, tema } from "./ui";
+import RelatorioPdfViewer from "./RelatorioPdfViewer";
+
+const CAMINHO_CHT_PDF = "/api/colaborador/cht/pdf";
 
 const styles = StyleSheet.create({
   root: {
@@ -162,6 +165,33 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
   },
+  acoes: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginTop: 12,
+    gap: 8,
+  },
+  acao: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: tema.borda,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+  },
+  acaoPrimaria: {
+    backgroundColor: tema.destaque,
+    borderColor: tema.destaque,
+  },
+  acaoTexto: {
+    color: tema.texto,
+    fontSize: 13,
+    fontWeight: "700",
+  },
   rodape: {
     color: tema.suave,
     fontSize: 11,
@@ -193,6 +223,9 @@ type Props = {
   habilitacoes: Credencial[];
   cma: NonNullable<PerfilCompleto["cma"]> | null;
   secaoInicial: number;
+  temPdf?: boolean;
+  enviandoPdf?: boolean;
+  aoEnviarPdf?: () => void;
   aoFechar: () => void;
 };
 
@@ -204,9 +237,13 @@ export function ChtDigital({
   habilitacoes,
   cma,
   secaoInicial,
+  temPdf = false,
+  enviandoPdf = false,
+  aoEnviarPdf,
   aoFechar,
 }: Props) {
   const [secao, setSecao] = useState(secaoInicial);
+  const [pdfAberto, setPdfAberto] = useState(false);
   const payloadLimpo = qrPayload?.trim() || "";
 
   return (
@@ -298,7 +335,8 @@ export function ChtDigital({
                 </>
               ) : (
                 <Text style={styles.vazio}>
-                  QR Code da CHT ainda não cadastrado para este tripulante.
+                  QR Code da CHT ainda não cadastrado. Envie o PDF da CHT
+                  com o QR Code para exibi-lo aqui.
                 </Text>
               )}
             </View>
@@ -332,9 +370,56 @@ export function ChtDigital({
           })}
         </View>
 
+        {(temPdf || aoEnviarPdf) && (
+          <View style={styles.acoes}>
+            {temPdf && (
+              <Toque
+                accessibilityRole="button"
+                accessibilityLabel="Ver CHT em PDF"
+                onPress={() => setPdfAberto(true)}
+                style={[styles.acao, styles.acaoPrimaria]}
+              >
+                <Icon name="file-text" size={16} color="#141106" />
+                <Text style={[styles.acaoTexto, { color: "#141106" }]}>
+                  Ver CHT em PDF
+                </Text>
+              </Toque>
+            )}
+            {aoEnviarPdf && (
+              <Toque
+                accessibilityRole="button"
+                accessibilityLabel={temPdf ? "Substituir PDF da CHT" : "Enviar PDF da CHT"}
+                disabled={enviandoPdf}
+                onPress={aoEnviarPdf}
+                style={[styles.acao, enviandoPdf && { opacity: 0.6 }]}
+              >
+                {enviandoPdf ? (
+                  <ActivityIndicator size="small" color={tema.texto} />
+                ) : (
+                  <Icon name="upload" size={16} color={tema.texto} />
+                )}
+                <Text style={styles.acaoTexto}>
+                  {enviandoPdf
+                    ? "Enviando…"
+                    : temPdf
+                      ? "Substituir PDF"
+                      : "Enviar CHT (PDF)"}
+                </Text>
+              </Toque>
+            )}
+          </View>
+        )}
+
         <Text style={styles.rodape}>
           Credencial de consulta. Confirme a validade no portal da ANAC.
         </Text>
+
+        <RelatorioPdfViewer
+          visible={pdfAberto}
+          path={CAMINHO_CHT_PDF}
+          title="CHT Digital"
+          onClose={() => setPdfAberto(false)}
+        />
       </SafeAreaView>
     </Modal>
   );

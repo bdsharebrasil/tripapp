@@ -259,10 +259,11 @@ function BarraMeniscus({
   const [geoJS, setGeoJS] = useState<Geo | null>(null);
 
   const count = Math.max(1, rotasVisiveis.length);
-  const indiceAtivo = Math.max(
-    0,
-    rotasVisiveis.findIndex((r) => r === ativa),
-  );
+  const indiceInicio = Math.max(0, rotasVisiveis.indexOf("index" as RotaTab));
+  const ultimoIndice = useRef(indiceInicio);
+  const encontrado = rotasVisiveis.findIndex((r) => r === ativa);
+  if (encontrado >= 0) ultimoIndice.current = encontrado;
+  const indiceAtivo = ultimoIndice.current;
   const cores = rotasVisiveis.map((r) => ITENS[r].accent);
 
   const geo = useSharedValue<Geo>(GEO_VAZIO);
@@ -310,15 +311,19 @@ function BarraMeniscus({
 
   useEffect(() => {
     if (!geoJS) return;
+    const primeiraVez = visivel.value === 0;
+    const larguraMudou = geo.value.W !== geoJS.W;
     geo.value = geoJS;
-    visivel.value = 1;
-    alvo.value = slotDe(geoJS, ativoIdx.value);
-    x.value = alvo.value;
-  }, [geoJS]);
-
-  useEffect(() => {
+    ativoIdx.value = indiceAtivo;
+    if (primeiraVez || larguraMudou) {
+      const destino = slotDe(geoJS, indiceAtivo);
+      alvo.value = destino;
+      x.value = destino;
+      visivel.value = 1;
+      return;
+    }
     irPara(indiceAtivo);
-  }, [indiceAtivo]);
+  }, [geoJS, indiceAtivo]);
 
   const aoEscolher = (nome: RotaTab) => {
     irPara(rotasVisiveis.indexOf(nome));
