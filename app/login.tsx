@@ -346,7 +346,7 @@ export function LoginScreen({
                     }
                   >
                     <Icon
-                      name={mostrarSenha ? "eyeOff" : "eye"}
+                      name={mostrarSenha ? "eye-off" : "eye"}
                       size={18}
                       color={CORES.textSecondary}
                     />
