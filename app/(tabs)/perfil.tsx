@@ -18,10 +18,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { HorasVoo } from "@/src/components/HorasVoo";
 import { Avatar } from "@/src/components/Avatar";
+import { ChtDigital } from "@/src/components/ChtDigital";
 import { ProfileCardFull } from "@/src/components/ProfileCard";
 import { DeleteButton } from "@/src/components/DeleteButton";
 import {
-  Etiqueta,
   ErroConsulta,
   tema,
   Icon,
@@ -30,7 +30,12 @@ import {
 } from "@/src/components/ui";
 import { apiFetch } from "@/src/lib/api";
 import { signOut } from "@/src/lib/session";
-import { PerfilCompleto, situacaoValidade } from "@/src/lib/perfil";
+import {
+  PerfilCompleto,
+  situacaoCredencial,
+  situacaoValidade,
+  type NivelValidade,
+} from "@/src/lib/perfil";
 import { avisar } from "@/src/lib/confirmar";
 import { anexarArquivo } from "@/src/lib/upload";
 import { abrirArquivoPrivado } from "@/src/lib/arquivo-privado";
@@ -72,6 +77,17 @@ const titulos: Record<Secao, string> = {
 };
 
 const VERDE = "#2ee6a6";
+const COR_NIVEL: Record<NivelValidade, string> = {
+  ok: "#6FCF97",
+  alerta: "#F2B84B",
+  critico: "#FF8A8A",
+  sem: "#98A2BC",
+};
+const RESUMO = [
+  { rotulo: "Em dia", nivel: "ok" },
+  { rotulo: "Alerta", nivel: "alerta" },
+  { rotulo: "Crítico", nivel: "critico" },
+] as const;
 const MESES = [
   "Jan",
   "Fev",
@@ -110,6 +126,54 @@ const mimeFromPath = (path: string): string => {
         ? "image/webp"
         : "application/pdf";
 };
+function CartaoHabilitacao({
+  codigo,
+  detalhe,
+  validade,
+  aoAbrir,
+}: {
+  codigo: string;
+  detalhe?: string;
+  validade?: string | null;
+  aoAbrir: () => void;
+}) {
+  const situacao = situacaoCredencial(validade);
+  const cor = COR_NIVEL[situacao.nivel];
+  return (
+    <Toque
+      accessibilityRole="button"
+      accessibilityLabel={`Abrir ${codigo} na CHT`}
+      onPress={aoAbrir}
+      style={[styles.hab, { borderColor: cor + "59" }]}
+    >
+      <View style={styles.between}>
+        <View style={styles.codigoLinha}>
+          <Text style={styles.codigo}>{codigo}</Text>
+          {!!detalhe && (
+            <Text style={styles.detalhe} numberOfLines={1}>
+              {detalhe}
+            </Text>
+          )}
+        </View>
+        <Icon name="chevron-right" size={20} color={tema.suave} />
+      </View>
+      <View style={styles.between}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.kicker}>VALIDADE</Text>
+          <Text style={[styles.validade, { color: cor }]}>
+            {validade ? `${date(validade)} · ${situacao.prazo}` : "—"}
+          </Text>
+        </View>
+        <View style={[styles.pill, { backgroundColor: cor + "1F" }]}>
+          <Text style={[styles.pillTexto, { color: cor }]}>
+            {situacao.rotulo}
+          </Text>
+        </View>
+      </View>
+    </Toque>
+  );
+}
+
 export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
   const insets = useSafeAreaInsets(),
     router = useRouter();
@@ -137,6 +201,7 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
   const [photoVersion, setPhotoVersion] = useState(0);
   const [paymentsError, setPaymentsError] = useState(false),
     [documentsError, setDocumentsError] = useState(false);
+  const [chtSecao, setChtSecao] = useState<number | null>(null);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -363,6 +428,17 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
       (a.data_inicio || "").localeCompare(b.data_inicio || ""),
     )[0];
   const situacaoCma = situacaoValidade(data?.cma?.validade);
+  const niveis = (data?.habilitacoes ?? []).map(
+    (h) => situacaoCredencial(h.data_validade).nivel,
+  );
+  if (data?.cma) niveis.push(situacaoCredencial(data.cma.validade).nivel);
+  const contagem: Record<NivelValidade, number> = {
+    ok: 0,
+    alerta: 0,
+    critico: 0,
+    sem: 0,
+  };
+  for (const nivel of niveis) contagem[nivel] += 1;
   const stats = (
     [
       ["total", "Horas totais"],
@@ -476,7 +552,7 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                   {
                     rotulo: "Minhas horas",
                     icone: "bar-chart-2",
-                    estilo: styles.linkHoras,
+                    estilo: [styles.chipLink, styles.linkHoras],
                     onClick: () => {
                       setLicencasTab("horas");
                       setSecao("licencas");
@@ -485,8 +561,14 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                   {
                     rotulo: "Documentos",
                     icone: "file-text",
-                    estilo: styles.linkDocumentos,
+                    estilo: [styles.chipLink, styles.linkDocumentos],
                     onClick: () => setSecao("docs"),
+                  },
+                  {
+                    rotulo: "CHT",
+                    icone: "credit-card",
+                    estilo: [styles.chipLink, styles.linkCht],
+                    onClick: () => setChtSecao(0),
                   },
                 ]}
                 avatar={
@@ -626,61 +708,100 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
           {secao === "licencas" && (
             <>
               <View style={styles.tabs}>
-                {(
-                  [
-                    ["licencas", "Licenças", "shield"],
-                    ["horas", "Minhas horas", "bar-chart-2"],
-                  ] as const
-                ).map(([id, label, icon]) => (
-                  <Toque
-                    key={id}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: licencasTab === id }}
-                    onPress={() => setLicencasTab(id)}
-                    style={[styles.tab, licencasTab === id && styles.tabActive]}
+                <Toque
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: licencasTab === "licencas" }}
+                  onPress={() => setLicencasTab("licencas")}
+                  style={[
+                    styles.tab,
+                    licencasTab === "licencas" && styles.tabActive,
+                  ]}
+                >
+                  <Icon
+                    name="shield"
+                    size={17}
+                    color={licencasTab === "licencas" ? tema.fundo : tema.suave}
+                  />
+                  <Text
+                    style={[
+                      styles.tabText,
+                      licencasTab === "licencas" && { color: tema.fundo },
+                    ]}
                   >
-                    <Icon
-                      name={icon}
-                      size={17}
-                      color={licencasTab === id ? tema.fundo : tema.suave}
-                    />
-                    <Text
-                      style={[
-                        styles.tabText,
-                        licencasTab === id && { color: tema.fundo },
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </Toque>
-                ))}
+                    Licenças
+                  </Text>
+                </Toque>
               </View>
               {licencasTab === "horas" ? (
                 <HorasVoo />
               ) : (
                 <>
-                  <View style={styles.card}>
-                    <View style={styles.between}>
-                      <View>
-                        <Text style={styles.kicker}>CERTIFICADO MÉDICO</Text>
-                        <Text style={[styles.heading, { marginTop: 8 }]}>
-                          CMA
-                        </Text>
-                      </View>
-                      <Etiqueta
-                        texto={situacaoCma}
-                        alerta={situacaoCma === "Vencido"}
-                      />
+                  <Text style={styles.subtituloSemaforo}>
+                    Semáforo de vencimentos ANAC / DECEA
+                  </Text>
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Abrir CHT Digital"
+                    onPress={() => setChtSecao(0)}
+                    style={styles.chtDestaque}
+                  >
+                    <View style={styles.chtIcone}>
+                      <Icon name="credit-card" size={24} color="#0077B6" />
                     </View>
-                    {row("Classe", data?.cma?.classe)}
-                    {row("Validade", date(data?.cma?.validade))}
-                    {!data?.cma && (
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.heading}>CHT Digital (ANAC)</Text>
+                      <Text style={styles.secondary}>
+                        Toque para abrir a credencial interativa
+                      </Text>
+                    </View>
+                    <Icon name="chevron-right" size={20} color={tema.destaque} />
+                  </Toque>
+
+                  <View style={styles.resumo}>
+                    {RESUMO.map((item) => (
+                      <View
+                        key={item.rotulo}
+                        style={[
+                          styles.resumoCard,
+                          {
+                            borderColor: COR_NIVEL[item.nivel] + "59",
+                            backgroundColor: COR_NIVEL[item.nivel] + "14",
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.resumoNumero,
+                            { color: COR_NIVEL[item.nivel] },
+                          ]}
+                        >
+                          {contagem[item.nivel]}
+                        </Text>
+                        <Text style={styles.resumoRotulo}>{item.rotulo}</Text>
+                      </View>
+                    ))}
+                  </View>
+
+                  <Text style={styles.section}>CERTIFICADO MÉDICO</Text>
+                  {data?.cma ? (
+                    <CartaoHabilitacao
+                      codigo="CMA"
+                      detalhe={
+                        data.cma.classe
+                          ? `Classe ${data.cma.classe}`
+                          : undefined
+                      }
+                      validade={data.cma.validade}
+                      aoAbrir={() => setChtSecao(2)}
+                    />
+                  ) : (
+                    <View style={styles.card}>
                       <Text style={styles.muted}>
                         Nenhum CMA cadastrado. Solicite a atualização à equipe
                         responsável.
                       </Text>
-                    )}
-                  </View>
+                    </View>
+                  )}
                   <Text style={styles.section}>
                     MINHAS HABILITAÇÕES · {data?.habilitacoes?.length ?? "—"}
                   </Text>
@@ -699,24 +820,18 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                     </View>
                   ) : (
                     data.habilitacoes.map((h) => (
-                      <View key={h.id} style={styles.card}>
-                        <View style={styles.between}>
-                          <View>
-                            <Text style={styles.heading}>
-                              {h.tipo_habilitacao}
-                            </Text>
-                            <Text style={styles.secondary}>
-                              Validade: {date(h.data_validade)}
-                            </Text>
-                          </View>
-                          <Etiqueta
-                            texto={situacaoValidade(h.data_validade)}
-                            alerta={
-                              situacaoValidade(h.data_validade) === "Vencido"
-                            }
-                          />
-                        </View>
-                      </View>
+                      <CartaoHabilitacao
+                        key={h.id}
+                        codigo={h.tipo_habilitacao}
+                        validade={h.data_validade}
+                        aoAbrir={() =>
+                          setChtSecao(
+                            h.tipo_habilitacao.toUpperCase().includes("CMA")
+                              ? 2
+                              : 1,
+                          )
+                        }
+                      />
                     ))
                   )}
                 </>
@@ -911,6 +1026,17 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
           )}
         </ScrollView>
       )}
+      {chtSecao !== null && (
+        <ChtDigital
+          nome={fullName}
+          funcao={data?.tripulante?.tipo_licenca || cargo}
+          canac={canac}
+          habilitacoes={data?.habilitacoes ?? []}
+          cma={data?.cma ?? null}
+          secaoInicial={chtSecao}
+          aoFechar={() => setChtSecao(null)}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -949,6 +1075,18 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   subtitulo: { fontSize: 14, color: tema.suave, marginTop: 4 },
+  chipLink: {
+    flexGrow: 1,
+    flexShrink: 1,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+    gap: 5,
+  },
+  linkCht: {
+    borderRadius: 12,
+    overflow: "hidden",
+    borderColor: "rgba(56, 189, 248, 0.6)",
+  },
   linkHoras: {
     borderRadius: 12,
     overflow: "hidden",
@@ -1004,6 +1142,63 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   secondary: { fontSize: 13, color: tema.suave, marginTop: 6, lineHeight: 19 },
+  subtituloSemaforo: {
+    fontSize: 13,
+    color: tema.suave,
+    marginBottom: 14,
+  },
+  chtDestaque: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 16,
+    borderRadius: 20,
+    marginBottom: 12,
+    backgroundColor: "#0E2942",
+    borderWidth: 1,
+    borderColor: "rgba(56, 189, 248, 0.5)",
+  },
+  chtIcone: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EBF6FB",
+  },
+  resumo: { flexDirection: "row", gap: 10, marginBottom: 12 },
+  resumoCard: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  resumoNumero: { fontSize: 22, fontWeight: "800" },
+  resumoRotulo: { fontSize: 12, color: tema.texto, marginTop: 2 },
+  hab: {
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    marginBottom: 12,
+    backgroundColor: tema.superficie,
+    borderWidth: 1,
+  },
+  codigoLinha: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  codigo: {
+    color: tema.destaque,
+    fontWeight: "800",
+    fontSize: 15,
+    backgroundColor: tema.elevado,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  detalhe: { flex: 1, color: tema.suave, fontSize: 13 },
+  validade: { fontSize: 13, fontWeight: "700", marginTop: 4 },
+  pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  pillTexto: { fontSize: 10, fontWeight: "800", letterSpacing: 0.4 },
   tabs: { flexDirection: "row", gap: 16, paddingTop: 15, paddingBottom: 31 },
   tab: {
     paddingHorizontal: 15,

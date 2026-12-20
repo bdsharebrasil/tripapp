@@ -54,3 +54,39 @@ export function situacaoValidade(data?: string | null) {
   if (!data) return "Sem validade informada";
   return data.slice(0, 10) < hoje() ? "Vencido" : "Válido";
 }
+
+export type NivelValidade = "ok" | "alerta" | "critico" | "sem";
+export type SituacaoCredencial = {
+  nivel: NivelValidade;
+  rotulo: string;
+  prazo: string;
+};
+
+const prazoDias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+const diasAte = (data: string) => {
+  const [a, m, d] = data.slice(0, 10).split("-").map(Number);
+  const [ha, hm, hd] = hoje().split("-").map(Number);
+  return Math.round(
+    (Date.UTC(a, m - 1, d) - Date.UTC(ha, hm - 1, hd)) / 86_400_000,
+  );
+};
+
+export function situacaoCredencial(data?: string | null): SituacaoCredencial {
+  if (!data) return { nivel: "sem", rotulo: "SEM VALIDADE", prazo: "" };
+  const dias = diasAte(data);
+  if (dias < 0)
+    return {
+      nivel: "critico",
+      rotulo: "VENCIDO",
+      prazo: `vencido há ${prazoDias(-dias)}`,
+    };
+  if (dias <= 15)
+    return { nivel: "critico", rotulo: "URGENTE", prazo: prazoDias(dias) };
+  if (dias <= 45)
+    return {
+      nivel: "alerta",
+      rotulo: "VENCE EM BREVE",
+      prazo: prazoDias(dias),
+    };
+  return { nivel: "ok", rotulo: "EM DIA", prazo: prazoDias(dias) };
+}
