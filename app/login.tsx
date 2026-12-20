@@ -266,11 +266,8 @@ export function LoginScreen({
               ]}
             >
               <View style={s.cardHeader}>
-                <Text style={s.cardTitle}>Portal da Tripulação</Text>
-                <Text style={s.cardDescription}>
-                  Autenticação segura via Supabase Auth. Nenhuma credencial do
-                  SIGMA é armazenada neste aparelho.
-                </Text>
+                <Text style={s.cardTitle}>Tripulação Share Brasil</Text>
+               
               </View>
 
               <View
