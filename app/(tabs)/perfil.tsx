@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { HorasVoo } from "@/src/components/HorasVoo";
 import { Avatar } from "@/src/components/Avatar";
+import { ProfileCardFull } from "@/src/components/ProfileCard";
 import { DeleteButton } from "@/src/components/DeleteButton";
 import {
   Etiqueta,
@@ -369,6 +370,22 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
       (a.data_inicio || "").localeCompare(b.data_inicio || ""),
     )[0];
   const situacaoCma = situacaoValidade(data?.cma?.validade);
+  const stats = (
+    [
+      ["total", "Horas totais"],
+      ["mes", "Este mês"],
+      ["ano", "Este ano"],
+    ] as const
+  ).map(([chave, rotulo]) => {
+    const minutos = data?.horas_voo_minutos?.[chave];
+    return {
+      rotulo,
+      valor:
+        minutos == null
+          ? "—"
+          : `${Math.floor(minutos / 60)}:${String(minutos % 60).padStart(2, "0")}`,
+    };
+  });
 
   const row = (a: string, b: unknown) => (
     <View style={styles.infoRow}>
@@ -457,61 +474,53 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
         >
           {!secao && (
             <>
-              <View style={styles.hero}>
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel="Atualizar foto do perfil"
-                  accessibilityState={{ disabled: !!busy }}
-                  disabled={!!busy}
-                  onPress={() => void uploadPhoto()}
-                  style={styles.avatarRing}
-                >
-                  {busy === "foto" ? (
-                    <ActivityIndicator color={tema.destaque} />
-                  ) : (
-                    <Avatar
-                      nome={fullName}
-                      disponivel={!!p?.foto_url}
-                      versao={photoVersion}
-                      tamanho={92}
-                    />
-                  )}
-                </Toque>
-                <Text style={styles.name}>{fullName}</Text>
-                <Text style={styles.subtitulo}>
-                  {cargo} · {canac ? `CANAC ${canac}` : "CANAC não informado"}
-                </Text>
-              </View>
-
-              <View style={styles.stats}>
-                {(
-                  [
-                    ["total", "Horas totais"],
-                    ["mes", "Este mês"],
-                    ["ano", "Este ano"],
-                  ] as const
-                ).map(([chave, rotulo]) => {
-                  const minutos = data?.horas_voo_minutos?.[chave];
-                  return (
-                    <Toque
-                      key={chave}
-                      style={styles.stat}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setLicencasTab("horas");
-                        setSecao("licencas");
-                      }}
-                    >
-                      <Text style={styles.statValue}>
-                        {minutos == null
-                          ? "—"
-                          : `${Math.floor(minutos / 60)}:${String(minutos % 60).padStart(2, "0")}`}
-                      </Text>
-                      <Text style={styles.statLabel}>{rotulo}</Text>
-                    </Toque>
-                  );
-                })}
-              </View>
+              <ProfileCardFull
+                nome={fullName}
+                cargo={cargo}
+                bio={canac ? `CANAC ${canac}` : "CANAC não informado"}
+                stats={stats}
+                links={[
+                  {
+                    rotulo: "Minhas horas",
+                    icone: "bar-chart-2",
+                    onClick: () => {
+                      setLicencasTab("horas");
+                      setSecao("licencas");
+                    },
+                  },
+                  {
+                    rotulo: "Documentos",
+                    icone: "file-text",
+                    onClick: () => setSecao("docs"),
+                  },
+                ]}
+                avatar={
+                  <Toque
+                    accessibilityRole="button"
+                    accessibilityLabel="Atualizar foto do perfil"
+                    accessibilityState={{ disabled: !!busy }}
+                    disabled={!!busy}
+                    onPress={() => void uploadPhoto()}
+                    style={styles.avatarToque}
+                  >
+                    {busy === "foto" ? (
+                      <ActivityIndicator color={tema.destaque} />
+                    ) : (
+                      <Avatar
+                        nome={fullName}
+                        disponivel={!!p?.foto_url}
+                        versao={photoVersion}
+                        tamanho={64}
+                      />
+                    )}
+                  </Toque>
+                }
+                acaoSecundariaTexto="Férias"
+                aoAcaoSecundaria={() => setSecao("ferias")}
+                acaoPrimariaTexto="Editar dados"
+                aoAcaoPrimaria={() => setSecao("dados")}
+                style={styles.cartaoPerfil}
+              />
 
               <View style={styles.salario}>
                 <View style={styles.between}>
@@ -961,31 +970,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: tema.borda,
   },
-  hero: { alignItems: "center", marginTop: 8, marginBottom: 22 },
-  avatarRing: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    borderWidth: 4,
-    borderColor: tema.destaque,
+  cartaoPerfil: { marginTop: 8, marginBottom: 16 },
+  avatarToque: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  name: { fontSize: 26, fontWeight: "800", color: tema.texto, marginTop: 16 },
   subtitulo: { fontSize: 14, color: tema.suave, marginTop: 4 },
-  stats: { flexDirection: "row", gap: 12, marginBottom: 16 },
-  stat: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 20,
-    alignItems: "center",
-    backgroundColor: tema.superficie,
-    borderWidth: 1,
-    borderColor: tema.borda,
-  },
-  statValue: { color: tema.texto, fontSize: 22, fontWeight: "800" },
-  statLabel: { color: tema.suave, fontSize: 12, marginTop: 2 },
   salario: {
     borderRadius: 24,
     padding: 20,
