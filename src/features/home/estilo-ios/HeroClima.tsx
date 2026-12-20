@@ -9,7 +9,9 @@ export function HeroClima({
   icao,
   temperatura,
   condicao,
+  sensacao,
   maxima,
+  minima,
   carregando,
   aoEditarLocal,
 }: {
@@ -17,10 +19,19 @@ export function HeroClima({
   icao: string;
   temperatura: number | null;
   condicao: string;
+  sensacao: number | null;
   maxima: number | null;
+  minima: number | null;
   carregando: boolean;
   aoEditarLocal: () => void;
 }) {
+  const detalhes = [
+    sensacao != null && `Sensação ${Math.round(sensacao)}°`,
+    maxima != null && `Máx ${Math.round(maxima)}°`,
+    minima != null && `Mín ${Math.round(minima)}°`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <View style={s.raiz}>
       <Toque
@@ -31,7 +42,7 @@ export function HeroClima({
       >
         <Simbolo nome="map" size={13} color="rgba(255,255,255,0.9)" />
         <Text style={s.local} numberOfLines={1}>
-          {local} · {icao}
+          {local} · {icao} · agora
         </Text>
       </Toque>
       {carregando && temperatura == null ? (
@@ -43,11 +54,12 @@ export function HeroClima({
           numberOfLines={1}
           accessibilityLabel={`Temperatura ${temperatura ?? "indisponível"} graus`}
         >
-          {temperatura == null ? "—" : `${temperatura}°`}
+          {temperatura == null ? "—" : temperatura}
+          {temperatura != null && <Text style={s.unidade}>°C</Text>}
         </Text>
       )}
       <Text style={s.condicao}>{condicao}</Text>
-      {maxima != null && <Text style={s.maxima}>Máx {maxima}°</Text>}
+      {detalhes !== "" && <Text style={s.maxima}>{detalhes}</Text>}
     </View>
   );
 }
@@ -76,13 +88,14 @@ const s = StyleSheet.create({
   },
   espaco: { height: 60, marginTop: 4, alignSelf: "flex-start" },
   temperatura: {
-    fontSize: 44,
-    lineHeight: 50,
+    fontSize: 48,
+    lineHeight: 54,
     fontWeight: "300",
     color: "#FFFFFF",
     marginLeft: 2,
     ...sombra,
   },
+  unidade: { fontSize: 24, fontWeight: "400" },
   condicao: {
     fontSize: 15,
     fontWeight: "600",

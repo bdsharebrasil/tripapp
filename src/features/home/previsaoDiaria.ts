@@ -100,16 +100,79 @@ export async function buscarPrevisaoDiaria(
   }));
 }
 
-/** Busca sete dias de máximas e mínimas para as coordenadas publicadas no ROTAER. */
-export async function buscarPrevisaoSemanal(
-  icao: string,
-): Promise<PrevisaoDia[]> {
+export type PrevisaoHora = {
+  rotulo: string;
+  temperatura: number | null;
+  codigo: CodigoClima;
+};
+
+export type ClimaAgora = {
+  sensacao: number | null;
+  horas: PrevisaoHora[];
+};
+
+type DadosHorarios = {
+  time?: unknown;
+  temperature_2m?: unknown;
+  weather_code?: unknown;
+};
+
+export function normalizarClimaAgora(resposta: unknown): ClimaAgora {
+  const atual = registro(registro(resposta)?.current);
+  const horario = registro(registro(resposta)?.hourly) as DadosHorarios | null;
+  const datas = horario?.time;
+  const temperaturas = horario?.temperature_2m;
+  const codigos = horario?.weather_code;
+  if (
+    !atual ||
+    typeof atual.time !== "string" ||
+    !Array.isArray(datas) ||
+    !Array.isArray(temperaturas) ||
+    !Array.isArray(codigos)
+  ) {
+    throw new Error("A resposta não contém a meteorologia atual.");
+  }
+
+  const inicioHora = `${atual.time.slice(0, 13)}:00`;
+  const inicio = datas.findIndex(
+    (data) => typeof data === "string" && data >= inicioHora,
+  );
+  const horas: PrevisaoHora[] = [
+    {
+      rotulo: "Agora",
+      temperatura: numeroOuNulo(atual.temperature_2m),
+      codigo: codigoClimaOpenMeteo(atual.weather_code),
+    },
+  ];
+  if (inicio >= 0) {
+    for (const passo of [3, 6, 9]) {
+      const indice = inicio + passo;
+      const data = datas[indice];
+      if (typeof data !== "string") break;
+      horas.push({
+        rotulo: `${Number(data.slice(11, 13))}h`,
+        temperatura: numeroOuNulo(temperaturas[indice]),
+        codigo: codigoClimaOpenMeteo(codigos[indice]),
+      });
+    }
+  }
+  return { sensacao: numeroOuNulo(atual.apparent_temperature), horas };
+}
+
+async function coordenadasDoAerodromo(icao: string) {
   const aerodromo = await buscarAerodromoRotaer(icao);
   const coordenadas = aerodromo?.coordinates;
   if (!coordenadas) {
     throw new Error(`O ROTAER não publicou coordenadas para ${icao}.`);
   }
+  return coordenadas;
+}
 
+/** Busca sete dias de máximas e mínimas para as coordenadas publicadas no ROTAER. */
+export async function buscarPrevisaoSemanal(
+  icao: string,
+): Promise<PrevisaoDia[]> {
+  const coordenadas = await coordenadasDoAerodromo(icao);
   const parametros = new URLSearchParams({
     latitude: String(coordenadas.lat),
     longitude: String(coordenadas.lng),
@@ -120,4 +183,20 @@ export async function buscarPrevisaoSemanal(
   });
   const resposta = await apiFetchOpenMeteo<unknown>(parametros);
   return normalizarPrevisaoSemanal(resposta);
+}
+
+/** Sensação térmica atual e temperaturas horárias para o painel de meteorologia. */
+export async function buscarClimaAgora(icao: string): Promise<ClimaAgora> {
+  const coordenadas = await coordenadasDoAerodromo(icao);
+  const parametros = new URLSearchParams({
+    latitude: String(coordenadas.lat),
+    longitude: String(coordenadas.lng),
+    current: "temperature_2m,apparent_temperature,weather_code",
+    hourly: "temperature_2m,weather_code",
+    forecast_days: "2",
+    temperature_unit: "celsius",
+    timezone: "auto",
+  });
+  const resposta = await apiFetchOpenMeteo<unknown>(parametros);
+  return normalizarClimaAgora(resposta);
 }

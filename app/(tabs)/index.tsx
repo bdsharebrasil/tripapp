@@ -40,12 +40,15 @@ import { Simbolo } from "@/src/features/home/estilo-ios/Simbolo";
 import { AtalhosIOS } from "@/src/features/home/estilo-ios/AtalhosIOS";
 import { ControleSegmentado } from "@/src/features/home/estilo-ios/ControleSegmentado";
 import { PrevisaoCard } from "@/src/features/home/estilo-ios/PrevisaoCard";
+import { PrevisaoHoras } from "@/src/features/home/estilo-ios/PrevisaoHoras";
 import { TilesAerodromo } from "@/src/features/home/estilo-ios/TilesAerodromo";
 import { GrupoLista, LinhaLista } from "@/src/features/home/estilo-ios/ListaAgrupada";
 import { FolhaIOS } from "@/src/features/home/estilo-ios/FolhaIOS";
 import { ios } from "@/src/features/home/estilo-ios/tokens";
 import {
+  buscarClimaAgora,
   buscarPrevisaoSemanal,
+  type ClimaAgora,
   type PrevisaoDia,
 } from "@/src/features/home/previsaoDiaria";
 import {
@@ -269,6 +272,7 @@ export default function HomeScreen() {
   );
   const [carregandoPrevisao, setCarregandoPrevisao] = useState(false);
   const [erroPrevisao, setErroPrevisao] = useState("");
+  const [climaAgora, setClimaAgora] = useState<ClimaAgora | null>(null);
   const [menuVisivel, setMenuVisivel] = useState(false);
   const [configVisivel, setConfigVisivel] = useState(false);
   const [localConfigVisivel, setLocalConfigVisivel] = useState(false);
@@ -462,6 +466,25 @@ export default function HomeScreen() {
     };
   }, [localHome.codigo]);
 
+  useEffect(() => {
+    let ativo = true;
+    setClimaAgora(null);
+    const atualizar = () =>
+      buscarClimaAgora(localHome.codigo)
+        .then((resposta) => {
+          if (ativo) setClimaAgora(resposta);
+        })
+        .catch(() => {
+          if (ativo) setClimaAgora(null);
+        });
+    void atualizar();
+    const timer = setInterval(() => void atualizar(), 5 * 60 * 1000);
+    return () => {
+      ativo = false;
+      clearInterval(timer);
+    };
+  }, [localHome.codigo]);
+
   const salvarLocal = async () => {
     const codigo = icaoLocal.trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(codigo)) {
@@ -553,7 +576,9 @@ export default function HomeScreen() {
     ? previsaoSemanal
     : lerPrevisaoDiaria(clima?.taf).map((item) => ({ ...item, hoje: false }));
   const fontePrevisao = previsaoSemanal?.length ? "Open-Meteo" : "TAF";
-  const maximaHoje = previsao.find((d) => d.hoje)?.temperatura ?? null;
+  const diaHoje = previsao.find((d) => d.hoje);
+  const maximaHoje = diaHoje?.temperatura ?? null;
+  const minimaHoje = diaHoje?.minima ?? null;
   const agora = new Date();
   const dataExtenso = `${DIAS[agora.getDay()]}, ${agora.getDate()} de ${MESES[agora.getMonth()]}`;
   const icaoAtual = clima?.loc || localHome.codigo;
@@ -630,10 +655,16 @@ export default function HomeScreen() {
               icao={icaoAtual}
               temperatura={temperatura}
               condicao={condicaoTexto}
+              sensacao={climaAgora?.sensacao ?? null}
               maxima={maximaHoje}
+              minima={minimaHoje}
               carregando={carregandoClima}
               aoEditarLocal={() => setLocalConfigVisivel(true)}
             />
+
+            {climaAgora && climaAgora.horas.length > 0 && (
+              <PrevisaoHoras horas={climaAgora.horas} />
+            )}
 
             <PrevisaoCard
               dias={previsao}
