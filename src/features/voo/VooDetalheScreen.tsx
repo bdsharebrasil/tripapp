@@ -126,7 +126,8 @@ export function VooDetalheScreen({
             {perna?.passageiros?.length ? (
               perna.passageiros.map((pax, i) => (
                 <Text key={`${pax.nome}-${i}`} style={s.itemText}>
-                  {pax.nome} · {pax.documentoMascarado}
+                 {pax.nome}
+{pax.documentoMascarado ? ` · ${pax.documentoMascarado}` : ""}
                 </Text>
               ))
             ) : (
