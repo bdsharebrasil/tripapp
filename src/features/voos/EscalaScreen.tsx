@@ -85,14 +85,6 @@ export function EscalaScreen({ voos, atualizando, aoAtualizar, aoAbrirVoo }: Pro
 
   const cabecalho = (
     <View style={s.cabecalho}>
-      <View style={s.regra}>
-        <Icon name="alert-circle" size={18} color="#4FD1FF" />
-        <Text style={s.regraTexto}>
-          O tripulante fica indisponível somente durante o voo e volta a aparecer disponível
-          automaticamente após o pouso.
-        </Text>
-      </View>
-
       <View style={s.seletor}>
         {MODOS.map((item) => {
           const ativo = item === modo;
@@ -228,17 +220,6 @@ export function EscalaScreen({ voos, atualizando, aoAtualizar, aoAbrirVoo }: Pro
 const s = StyleSheet.create({
   lista: { padding: 16, paddingBottom: 110, gap: 12 },
   cabecalho: { gap: 12 },
-  regra: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(79,209,255,0.35)",
-    backgroundColor: "rgba(79,209,255,0.10)",
-  },
-  regraTexto: { flex: 1, color: "#FFFFFF", fontSize: 12, lineHeight: 17 },
   seletor: {
     flexDirection: "row",
     backgroundColor: "#0B2442",
