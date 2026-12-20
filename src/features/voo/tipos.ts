@@ -7,6 +7,12 @@ export type EstadoItemChecklist =
   | "NAO_REALIZADO"
   | "NAO_APLICAVEL";
 
+export interface PassageiroPerna {
+  nome: string;
+  documentoMascarado?: string;
+  cotista?: boolean;
+}
+
 export interface PernaVoo {
   id: string;
   ordem: number;
@@ -18,7 +24,35 @@ export interface PernaVoo {
   duracaoEstimada: string;
   distanciaNm: number;
   rotaSugeridaAisweb: string;
-  passageiros: { nome: string }[];
+  nivelSugerido?: string;
+  alternativaIcao?: string;
+  passageiros: PassageiroPerna[];
+}
+
+export interface AeronaveVoo {
+  matricula: string;
+  modelo: string;
+  imagemUrl?: string | null;
+  tipoIcao?: string;
+  categoriaWake?: string;
+  velocidadeCruzeiro?: string;
+  nivelSugerido?: string;
+  horasCelulaAtual?: string | number;
+}
+
+export interface TripulanteVoo {
+  nome: string;
+  funcao: string;
+  codigoAnac: string;
+  telefone?: string;
+}
+
+export interface DocumentoVoo {
+  id?: string;
+  titulo: string;
+  tipo: string;
+  atualizadoEm: string;
+  disponivelOffline?: boolean;
 }
 
 export interface Voo {
@@ -28,9 +62,11 @@ export interface Voo {
   status: StatusVoo;
   clienteCotista: string;
   jornadaInicioPrevisto: string;
-  aeronave: { matricula: string; modelo: string };
-  tripulacao: { nome: string; funcao: string; codigoAnac: string }[];
+  aeronave: AeronaveVoo;
+  tripulacao: TripulanteVoo[];
   pernas: PernaVoo[];
+  documentos?: DocumentoVoo[];
+  observacoes?: string;
 }
 
 export interface HotelBriefing {
