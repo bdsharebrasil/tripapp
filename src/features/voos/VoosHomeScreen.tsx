@@ -61,9 +61,6 @@ export function VoosHomeScreen({
       <View style={s.header}>
         <View style={s.flex1}>
           <Text style={s.title}>Meus Voos</Text>
-          <Text style={s.subtitle}>
-            {ativos.length} programado(s)/em rota · {state.voosConcluidos.length} no histórico
-          </Text>
         </View>
         <View style={s.headerRight}>
           {mostrarSync ? (
@@ -210,11 +207,10 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 28,
     paddingBottom: 12,
   },
   title: { color: "#FFFFFF", fontSize: 26, fontWeight: "700" },
-  subtitle: { color: "#B4C7DF", fontSize: 12, marginTop: 2 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   syncPill: {
     flexDirection: "row",
