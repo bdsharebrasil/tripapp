@@ -266,7 +266,7 @@ export function LoginScreen({
               ]}
             >
               <View style={s.cardHeader}>
-                <Text style={s.cardTitle}>Tripulação Share Brasil</Text>
+               
                
               </View>
 
