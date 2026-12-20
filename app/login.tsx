@@ -283,20 +283,7 @@ export function LoginScreen({
                     servidorConfigurado ? CORES.statusSuccess : CORES.gold
                   }
                 />
-                <Text
-                  style={[
-                    s.statusText,
-                    {
-                      color: servidorConfigurado
-                        ? CORES.statusSuccess
-                        : CORES.gold,
-                    },
-                  ]}
-                >
-                  {servidorConfigurado
-                    ? "Chaves de API detectadas — conexão automática ativa."
-                    : "Aguardando API_BASE_URL, SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY no ambiente de build."}
-                </Text>
+               
               </View>
 
               {/* Usuário */}
