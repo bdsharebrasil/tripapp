@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Line, Text as SvgText } from "react-native-svg";
+import Svg, { Line, Polygon, Text as SvgText } from "react-native-svg";
 import { Toque } from "@/src/components/ui";
 import { lerMetar } from "@/src/features/home/meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
@@ -8,25 +8,33 @@ import { Simbolo } from "./Simbolo";
 import { Vidro } from "./Vidro";
 import { continuo, ios } from "./tokens";
 
-const TAM_BUSSOLA = 54;
+const VB = 100;
 
 function Bussola({ graus }: { graus: number | null }) {
-  const c = TAM_BUSSOLA / 2;
-  const r = c - 2.5;
+  const c = VB / 2;
+  const rAnel = 47;
   const marcas = Array.from({ length: 12 }, (_, i) => i * 30);
   const ponto = (ang: number, raio: number) => ({
     x: c + raio * Math.sin((ang * Math.PI) / 180),
     y: c - raio * Math.cos((ang * Math.PI) / 180),
   });
-  const agulha = graus == null ? null : ponto(graus, r - 11);
-  const cauda = graus == null ? null : ponto(graus + 180, 7);
+
+  let seta: string | null = null;
+  if (graus != null) {
+    const ponta = ponto(graus, 36);
+    const base = ponto(graus, rAnel);
+    const rad = (graus * Math.PI) / 180;
+    const dx = Math.cos(rad) * 6;
+    const dy = Math.sin(rad) * 6;
+    seta = `${ponta.x},${ponta.y} ${base.x + dx},${base.y + dy} ${base.x - dx},${base.y - dy}`;
+  }
 
   return (
-    <Svg width={TAM_BUSSOLA} height={TAM_BUSSOLA}>
+    <Svg width="100%" height="100%" viewBox={`0 0 ${VB} ${VB}`}>
       {marcas.map((a) => {
         const cardeal = a % 90 === 0;
-        const p1 = ponto(a, r);
-        const p2 = ponto(a, r - (cardeal ? 5 : 2.5));
+        const p1 = ponto(a, rAnel);
+        const p2 = ponto(a, rAnel - (cardeal ? 6 : 3));
         return (
           <Line
             key={a}
@@ -35,42 +43,29 @@ function Bussola({ graus }: { graus: number | null }) {
             x2={p2.x}
             y2={p2.y}
             stroke={
-              cardeal ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.22)"
+              cardeal ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.25)"
             }
-            strokeWidth={cardeal ? 1.25 : 0.9}
+            strokeWidth={cardeal ? 2 : 1.2}
           />
         );
       })}
-      {(["N", "E", "S", "O"] as const).map((l, i) => {
-        const p = ponto(i * 90, r - 12.5);
+      {(["N", "L", "S", "O"] as const).map((l, i) => {
+        const p = ponto(i * 90, 29);
         return (
           <SvgText
             key={l}
             x={p.x}
-            y={p.y + 2.5}
-            fontSize={7.5}
-            fontWeight="600"
-            fill="rgba(255,255,255,0.62)"
+            y={p.y + 3.5}
+            fontSize={10}
+            fontWeight="700"
+            fill={l === "N" ? "#FF6B6B" : "rgba(255,255,255,0.7)"}
             textAnchor="middle"
           >
             {l}
           </SvgText>
         );
       })}
-      {agulha && cauda && (
-        <>
-          <Line
-            x1={cauda.x}
-            y1={cauda.y}
-            x2={agulha.x}
-            y2={agulha.y}
-            stroke="#FFFFFF"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-          <Circle cx={agulha.x} cy={agulha.y} r={2.6} fill={ios.ciano} />
-        </>
-      )}
+      {seta && <Polygon points={seta} fill={ios.ciano} />}
     </Svg>
   );
 }
@@ -275,15 +270,25 @@ const s = StyleSheet.create({
     letterSpacing: 0.4,
     color: "rgba(255,255,255,0.88)",
   },
-  bussola: { alignItems: "center", justifyContent: "center" },
+  bussola: {
+    width: "100%",
+    aspectRatio: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   bussolaCentro: { position: "absolute", alignItems: "center" },
   valorMedio: {
-    fontSize: 14,
+    fontSize: 20,
     fontWeight: "700",
     color: "#FFFFFF",
-    lineHeight: 15,
+    lineHeight: 22,
   },
-  unidade: { fontSize: 8.5, fontWeight: "500", color: ios.rotuloSec },
+  unidade: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: ios.rotuloSec,
+    lineHeight: 11,
+  },
   valor: {
     fontSize: 18,
     fontWeight: "700",

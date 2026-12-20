@@ -328,8 +328,8 @@ export function BriefingVooScreen({
             <Icon name="users" size={18} color={CORES.gold} />
             <Text style={s.sectionTitle}>Tripulação & Passageiros</Text>
           </View>
-          {voo.tripulacao.map((t) => (
-            <View key={t.codigoAnac} style={s.rowBetween}>
+          {voo.tripulacao.map((t, i) => (
+            <View key={`${t.funcao}-${t.codigoAnac}-${i}`} style={s.rowBetween}>
               <Text style={s.secondarySmall}>
                 {t.nome} ({t.funcao})
               </Text>

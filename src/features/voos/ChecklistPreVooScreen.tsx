@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -103,8 +106,14 @@ export function ChecklistPreVooScreen({
   const progressoNaEtapa =
     itensEtapa.length > 0 ? respondidosNaEtapa / itensEtapa.length : 0;
 
+  const proximaEtapaIdx =
+    etapaIdx < ETAPAS_AERONAVE.length - 1 ? etapaIdx + 1 : null;
+
   return (
-    <View style={[s.root, { paddingTop: insets.top }]}>
+    <KeyboardAvoidingView
+      style={[s.root, { paddingTop: insets.top }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <View style={s.topBar}>
         <Pressable onPress={aoVoltar} style={s.backBtn} hitSlop={8}>
           <Icon name="chevronLeft" size={20} color={CORES.textPrimary} />
@@ -120,6 +129,8 @@ export function ChecklistPreVooScreen({
       <ScrollView
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       >
         {/* Progresso geral */}
         <View style={s.card}>
@@ -245,6 +256,7 @@ export function ChecklistPreVooScreen({
                     aoAtualizarItem(item.id, item.estado, obs)
                   }
                   aoAtualizarEstado={(novoEstado) => {
+                    Keyboard.dismiss();
                     void Haptics.selectionAsync();
                     aoAtualizarItem(item.id, novoEstado, item.observacao);
                     if (idx < itensEtapa.length - 1) {
@@ -257,7 +269,17 @@ export function ChecklistPreVooScreen({
                   aoProxima={
                     idx < itensEtapa.length - 1
                       ? () => setPassoAtivoIdx(idx + 1)
-                      : undefined
+                      : proximaEtapaIdx !== null
+                        ? () => {
+                            Keyboard.dismiss();
+                            setEtapaIdx(proximaEtapaIdx);
+                          }
+                        : undefined
+                  }
+                  rotuloProxima={
+                    idx >= itensEtapa.length - 1 && proximaEtapaIdx !== null
+                      ? "Próxima etapa"
+                      : "Próxima"
                   }
                 />
               );
@@ -353,7 +375,7 @@ export function ChecklistPreVooScreen({
           )}
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -367,6 +389,7 @@ function CardPerguntaAtiva({
   aoAtualizarNivelOleo,
   aoAnterior,
   aoProxima,
+  rotuloProxima,
 }: {
   indice: number;
   total: number;
@@ -377,6 +400,7 @@ function CardPerguntaAtiva({
   aoAtualizarNivelOleo: (v: string) => void;
   aoAnterior?: () => void;
   aoProxima?: () => void;
+  rotuloProxima: string;
 }) {
   const opcoes: { estado: EstadoItemChecklist; label: string; cor: string }[] = [
     { estado: "CONCLUIDO", label: "OK", cor: CORES.success },
@@ -446,7 +470,7 @@ function CardPerguntaAtiva({
           onPress={aoProxima}
           style={[s.navBtnAzure, !aoProxima && s.disabled]}
         >
-          <Text style={s.monoAzure}>Próxima</Text>
+          <Text style={s.monoAzure}>{rotuloProxima}</Text>
         </Pressable>
       </View>
     </View>
