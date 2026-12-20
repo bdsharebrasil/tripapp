@@ -399,9 +399,7 @@ export function LoginScreen({
 
             <Animated.View style={[s.footerNote, { opacity: formOpacity }]}>
               <Icon name="shield" size={13} color={CORES.textMuted} />
-              <Text style={s.footerText}>
-                Sessão protegida via SecureStore / Keychain · Supabase Auth
-              </Text>
+             
             </Animated.View>
           </ScrollView>
         </KeyboardAvoidingView>
