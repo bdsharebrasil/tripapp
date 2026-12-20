@@ -128,9 +128,9 @@ function BarraMeniscus({
     }
     Animated.spring(beadX, {
       toValue: alvo,
-      stiffness: 340,
-      damping: 26,
-      mass: 0.85,
+      stiffness: 140,
+      damping: 20,
+      mass: 0.9,
       useNativeDriver: true,
     }).start();
   }, [indiceAtivo, larguraCelula, arrastando, reduzir, beadX]);
@@ -173,14 +173,14 @@ function BarraMeniscus({
           Animated.parallel([
             Animated.spring(beadX, {
               toValue: alvo,
-              stiffness: 360,
-              damping: 26,
+              stiffness: 140,
+              damping: 20,
               useNativeDriver: true,
             }),
             Animated.spring(beadScale, {
               toValue: 1,
-              stiffness: 320,
-              damping: 24,
+              stiffness: 140,
+              damping: 20,
               useNativeDriver: true,
             }),
           ]).start(() => setArrastando(false));
@@ -279,6 +279,7 @@ function BarraMeniscus({
                     size={20}
                     strokeWidth={isAtiva ? 2.4 : 1.9}
                     color={isAtiva ? pal.textoAtivo : pal.iconeInativo}
+                    style={nome === "agenda" ? s.aviaoHorizontal : undefined}
                   />
                   <Text
                     numberOfLines={1}
@@ -396,7 +397,7 @@ const s = StyleSheet.create({
     position: "relative",
     flexDirection: "row",
     alignItems: "center",
-    height: 50,
+    height: 68,
   },
   bead: {
     position: "absolute",
@@ -412,7 +413,7 @@ const s = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    height: 50,
+    height: 68,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 2,
@@ -428,4 +429,5 @@ const s = StyleSheet.create({
     fontSize: 10.5,
     lineHeight: 13,
   },
+  aviaoHorizontal: { transform: [{ rotate: "45deg" }] },
 });

@@ -45,7 +45,7 @@ import { GrupoLista, LinhaLista } from "@/src/features/home/estilo-ios/ListaAgru
 import { FolhaIOS } from "@/src/features/home/estilo-ios/FolhaIOS";
 import { ios } from "@/src/features/home/estilo-ios/tokens";
 import {
-  buscarPrevisaoDiaria,
+  buscarPrevisaoSemanal,
   type PrevisaoDia,
 } from "@/src/features/home/previsaoDiaria";
 import {
@@ -118,13 +118,28 @@ type LocalHome = {
 const MENU_NAVEGACAO: { titulo: string; icone: Icone; path: Href }[] = [
   { titulo: "Início", icone: "home", path: "/(tabs)" },
   { titulo: "Meus voos", icone: "airplane", path: "/(tabs)/agenda" },
+  {
+    titulo: "Diário de bordo",
+    icone: "book-open",
+    path: "/(tabs)/diario",
+  },
   { titulo: "Plano de voo", icone: "navigation", path: "/(tabs)/plano-voo" },
   {
-    titulo: "Despesas de viagem",
+    titulo: "Consulta de aeródromo",
+    icone: "map",
+    path: "/consulta-aerodromo",
+  },
+  {
+    titulo: "Despesas e relatórios",
     icone: "file-text",
     path: "/(tabs)/despesa-viagem",
   },
   { titulo: "Financeiro", icone: "wallet", path: "/(tabs)/financeiro" },
+  {
+    titulo: "Manutenção",
+    icone: "tool",
+    path: "/(tabs)/manutencao",
+  },
   { titulo: "Férias", icone: "sun", path: "/ferias" },
   { titulo: "Minhas horas", icone: "clock", path: "/minhas-horas" },
   { titulo: "Notificações", icone: "bell", path: "/notificacoes" },
@@ -254,9 +269,11 @@ export default function HomeScreen() {
   const [error, setError] = useState("");
   const [clima, setClima] = useState<Clima | null>(null);
   const [carregandoClima, setCarregandoClima] = useState(false);
-  const [previsaoDiaria, setPrevisaoDiaria] = useState<PrevisaoDia[] | null>(
+  const [previsaoSemanal, setPrevisaoSemanal] = useState<PrevisaoDia[] | null>(
     null,
   );
+  const [carregandoPrevisao, setCarregandoPrevisao] = useState(false);
+  const [erroPrevisao, setErroPrevisao] = useState("");
   const [menuVisivel, setMenuVisivel] = useState(false);
   const [configVisivel, setConfigVisivel] = useState(false);
   const [localConfigVisivel, setLocalConfigVisivel] = useState(false);
@@ -430,13 +447,20 @@ export default function HomeScreen() {
 
   useEffect(() => {
     let ativo = true;
-    setPrevisaoDiaria(null);
-    buscarPrevisaoDiaria(localHome.codigo)
+    setPrevisaoSemanal(null);
+    setErroPrevisao("");
+    setCarregandoPrevisao(true);
+    buscarPrevisaoSemanal(localHome.codigo)
       .then((resposta) => {
-        if (ativo) setPrevisaoDiaria(resposta);
+        if (ativo) setPrevisaoSemanal(resposta);
       })
       .catch(() => {
-        if (ativo) setPrevisaoDiaria(null);
+        if (ativo) {
+          setErroPrevisao("Não foi possível carregar a previsão semanal.");
+        }
+      })
+      .finally(() => {
+        if (ativo) setCarregandoPrevisao(false);
       });
     return () => {
       ativo = false;
@@ -531,9 +555,10 @@ export default function HomeScreen() {
     : carregandoClima
       ? "Consultando…"
       : "Meteorologia indisponível";
-  const previsao: PrevisaoDia[] = previsaoDiaria?.length
-    ? previsaoDiaria
+  const previsao: PrevisaoDia[] = previsaoSemanal?.length
+    ? previsaoSemanal
     : lerPrevisaoDiaria(clima?.taf).map((item) => ({ ...item, hoje: false }));
+  const fontePrevisao = previsaoSemanal?.length ? "Open-Meteo" : "TAF";
   const maximaHoje = previsao.find((d) => d.hoje)?.temperatura ?? null;
   const noite = hora < 6 || hora >= 18;
   const agora = new Date();
@@ -615,6 +640,18 @@ export default function HomeScreen() {
               maxima={maximaHoje}
               carregando={carregandoClima}
               aoEditarLocal={() => setLocalConfigVisivel(true)}
+            />
+
+            <PrevisaoCard
+              dias={previsao}
+              carregando={carregandoPrevisao}
+              erro={erroPrevisao}
+              fonte={fontePrevisao}
+            />
+            <TilesAerodromo
+              dados={clima}
+              icao={icaoAtual}
+              aoAbrirBoletim={setBoletim}
             />
 
             {proximo && (
@@ -731,12 +768,6 @@ export default function HomeScreen() {
               </View>
             )}
 
-            <PrevisaoCard dias={previsao} carregando={carregandoClima} />
-            <TilesAerodromo
-              dados={clima}
-              icao={icaoAtual}
-              aoAbrirBoletim={setBoletim}
-            />
             <Text style={s.rodape}>{dataExtenso}</Text>
           </ScrollView>
         )}
@@ -745,9 +776,13 @@ export default function HomeScreen() {
       {/* Menu */}
       <FolhaIOS
         visivel={menuVisivel}
-        titulo="Menu"
+        titulo="Todos os menus"
         aoFechar={() => setMenuVisivel(false)}
-        rotuloAcao="Fechar"
+        rotuloAcao="Atalhos"
+        aoAcao={() => {
+          setMenuVisivel(false);
+          setConfigVisivel(true);
+        }}
       >
         <GrupoLista sobreFolha>
           {MENU_NAVEGACAO.map((item, i) => (
@@ -870,9 +905,12 @@ export default function HomeScreen() {
 const COR_MENU: Record<string, string> = {
   "Início": ios.azul,
   "Meus voos": ios.azul,
+  "Diário de bordo": ios.ciano,
   "Plano de voo": ios.ciano,
-  "Despesas de viagem": ios.laranja,
+  "Consulta de aeródromo": ios.ciano,
+  "Despesas e relatórios": ios.laranja,
   Financeiro: ios.verde,
+  Manutenção: ios.vermelho,
   "Férias": ios.amarelo,
   "Minhas horas": ios.roxo,
   "Notificações": ios.vermelho,

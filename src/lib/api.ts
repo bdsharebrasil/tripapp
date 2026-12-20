@@ -155,3 +155,41 @@ export async function apiFetch<T>(
     signal?.removeEventListener("abort", abort);
   }
 }
+
+/** Consulta a API pública Open-Meteo, mantendo as chamadas remotas nesta camada. */
+export async function apiFetchOpenMeteo<T>(
+  params: URLSearchParams,
+): Promise<T> {
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.search = params.toString();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(url.toString(), {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+      redirect: "error",
+    });
+    const raw = await res.text();
+    let body: unknown = null;
+    try {
+      body = raw ? JSON.parse(raw) : null;
+    } catch {
+      body = raw;
+    }
+    if (!res.ok)
+      throw new ApiError(message(body, res.status), res.status, "http", body);
+    return body as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      controller.signal.aborted
+        ? "A conexão demorou demais ou foi cancelada."
+        : "Sem conexão. Verifique sua rede e tente novamente.",
+      0,
+      controller.signal.aborted ? "timeout" : "network",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}

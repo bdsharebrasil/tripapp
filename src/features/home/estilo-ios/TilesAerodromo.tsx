@@ -1,14 +1,14 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Line, Text as SvgText } from "react-native-svg";
-import { Toque, type Icone } from "@/src/components/ui";
+import { Toque } from "@/src/components/ui";
 import { lerMetar } from "@/src/features/home/meteorologia";
 import type { Clima } from "@/src/features/plano-voo/modelo";
 import { Simbolo } from "./Simbolo";
 import { Vidro } from "./Vidro";
 import { continuo, ios } from "./tokens";
 
-const TAM_BUSSOLA = 96;
+const TAM_BUSSOLA = 72;
 
 function Bussola({ graus }: { graus: number | null }) {
   const c = TAM_BUSSOLA / 2;
@@ -72,23 +72,25 @@ function Bussola({ graus }: { graus: number | null }) {
   );
 }
 
-function Tile({
-  icone,
+function Instrumento({
   titulo,
+  nota,
   children,
 }: {
-  icone: Icone;
   titulo: string;
+  nota: string;
   children: React.ReactNode;
 }) {
   return (
-    <Vidro style={s.tile}>
-      <View style={s.tileTopo}>
-        <Simbolo nome={icone} size={12} color={ios.rotuloSec} />
-        <Text style={s.tileTitulo}>{titulo}</Text>
-      </View>
-      {children}
-    </Vidro>
+    <View style={s.instrumento}>
+      <Vidro raio={999} style={s.circulo}>
+        <View style={s.circuloConteudo}>{children}</View>
+      </Vidro>
+      <Text style={s.instrumentoTitulo}>{titulo}</Text>
+      <Text style={s.nota} numberOfLines={1}>
+        {nota}
+      </Text>
+    </View>
   );
 }
 
@@ -114,7 +116,7 @@ function Boletim({
   );
 }
 
-/** Grade 2×2 de instrumentos do aeródromo + acesso ao METAR e ao TAF. */
+/** Três instrumentos circulares compactos e acessos sempre visíveis ao METAR e TAF. */
 export function TilesAerodromo({
   dados,
   icao,
@@ -136,80 +138,129 @@ export function TilesAerodromo({
           rajada: dados.wind.gust_kt ?? null,
         }
       : null);
-  const graus = vento && /^\d+$/.test(vento.direcao) ? Number(vento.direcao) : null;
-  const qnh = m.qnh ?? (dados?.qnh_hpa != null ? String(dados.qnh_hpa) : null);
+  const graus =
+    vento && /^\d+$/.test(vento.direcao) ? Number(vento.direcao) : null;
+  const qnh =
+    m.qnh ?? (dados?.qnh_hpa != null ? String(dados.qnh_hpa) : null);
+  const notaVento = vento
+    ? `${vento.direcao === "VRB" ? "Variável" : `${vento.direcao}°`}${
+        vento.rajada ? ` · rajada ${vento.rajada}` : ""
+      }`
+    : "Sem leitura";
 
   return (
-    <View style={s.grade}>
-      <Tile icone="navigation" titulo="VENTO">
-        <View style={s.bussola}>
-          <Bussola graus={graus} />
-          <View style={s.bussolaCentro} pointerEvents="none">
-            <Text style={s.valorMedio}>{vento ? vento.velocidade : "—"}</Text>
-            <Text style={s.unidade}>kt</Text>
+    <View style={s.painel}>
+      <View style={s.cabecalho}>
+        <Text style={s.tituloPainel}>Painel {icao}</Text>
+        <Simbolo nome="wind" size={18} color={ios.ciano} />
+      </View>
+      <View style={s.grade}>
+        <Instrumento titulo="VENTO" nota={notaVento}>
+          <View style={s.bussola}>
+            <Bussola graus={graus} />
+            <View style={s.bussolaCentro} pointerEvents="none">
+              <Text style={s.valorMedio}>
+                {vento ? vento.velocidade : "—"}
+              </Text>
+              <Text style={s.unidade}>kt</Text>
+            </View>
           </View>
-        </View>
-        <Text style={s.nota} numberOfLines={1}>
-          {vento
-            ? `${vento.direcao === "VRB" ? "Variável" : `de ${vento.direcao}°`}${vento.rajada ? ` · rajada ${vento.rajada}` : ""}`
-            : "Sem leitura"}
-        </Text>
-      </Tile>
+        </Instrumento>
 
-      <Tile icone="eye" titulo="VISIBILIDADE">
-        <Text style={s.valor}>{m.visibilidade ?? "—"}</Text>
-        <Text style={s.unidadeGrande}>km</Text>
-        <Text style={s.nota}>
-          {m.visibilidade === "≥10" ? "Visibilidade ampla" : "Do METAR"}
-        </Text>
-      </Tile>
+        <Instrumento
+          titulo="VISIBILIDADE"
+          nota={m.visibilidade === "≥10" ? "Ampla" : "Do METAR"}
+        >
+          <Simbolo nome="eye" size={22} color={ios.ciano} />
+          <Text style={s.valor}>{m.visibilidade ?? "—"}</Text>
+          <Text style={s.unidadeGrande}>km</Text>
+        </Instrumento>
 
-      <Tile icone="gauge" titulo="QNH">
-        <Text style={s.valor}>{qnh ?? "—"}</Text>
-        <Text style={s.unidadeGrande}>hPa</Text>
-        <Text style={s.nota}>Ajuste do altímetro</Text>
-      </Tile>
+        <Instrumento titulo="QNH" nota="Ajuste do altímetro">
+          <Simbolo nome="gauge" size={22} color={ios.roxo} />
+          <Text style={s.valor}>{qnh ?? "—"}</Text>
+          <Text style={s.unidadeGrande}>hPa</Text>
+        </Instrumento>
+      </View>
 
-      <Tile icone="file-text" titulo={`BOLETINS ${icao}`}>
-        <View style={s.boletins}>
-          <Boletim rotulo="METAR" cor="rgba(48,209,88,0.9)" aoAbrir={() => aoAbrirBoletim("METAR")} />
-          <Boletim rotulo="TAF" cor="rgba(255,159,10,0.92)" aoAbrir={() => aoAbrirBoletim("TAF")} />
-        </View>
-        <Text style={s.nota}>
-          {dados?.metar ? "Toque para ler a mensagem" : "Indisponível"}
-        </Text>
-      </Tile>
+      <View style={s.boletins}>
+        <Boletim
+          rotulo="METAR"
+          cor="rgba(48,209,88,0.9)"
+          aoAbrir={() => aoAbrirBoletim("METAR")}
+        />
+        <Boletim
+          rotulo="TAF"
+          cor="rgba(255,159,10,0.92)"
+          aoAbrir={() => aoAbrirBoletim("TAF")}
+        />
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  grade: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  tile: { width: "48.2%", minHeight: 168, padding: 14, justifyContent: "space-between" },
-  tileTopo: { flexDirection: "row", alignItems: "center", gap: 5 },
-  tileTitulo: {
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.4,
-    color: ios.rotuloSec,
-    flexShrink: 1,
+  painel: { gap: 12 },
+  cabecalho: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  bussola: { alignItems: "center", justifyContent: "center", marginVertical: 2 },
+  tituloPainel: { fontSize: 20, fontWeight: "700", color: "#FFFFFF" },
+  grade: { flexDirection: "row", gap: 8 },
+  instrumento: { flex: 1, minWidth: 0, alignItems: "center", gap: 5 },
+  circulo: {
+    width: "100%",
+    maxWidth: 136,
+    aspectRatio: 1,
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 4,
+  },
+  circuloConteudo: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  instrumentoTitulo: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.35,
+    color: "#FFFFFF",
+  },
+  bussola: { alignItems: "center", justifyContent: "center" },
   bussolaCentro: { position: "absolute", alignItems: "center" },
-  valorMedio: { fontSize: 22, fontWeight: "600", color: "#FFFFFF", lineHeight: 24 },
-  unidade: { fontSize: 11, fontWeight: "500", color: ios.rotuloSec },
-  valor: { fontSize: 40, fontWeight: "500", color: "#FFFFFF", marginTop: 12 },
-  unidadeGrande: { fontSize: 17, fontWeight: "500", color: ios.rotuloSec, marginTop: -4 },
-  nota: { fontSize: 13, fontWeight: "500", color: ios.rotuloSec },
-  boletins: { gap: 8, marginTop: 8 },
+  valorMedio: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    lineHeight: 22,
+  },
+  unidade: { fontSize: 10, fontWeight: "500", color: ios.rotuloSec },
+  valor: { fontSize: 27, fontWeight: "700", color: "#FFFFFF", marginTop: 2 },
+  unidadeGrande: {
+    fontSize: 11,
+    fontWeight: "500",
+    color: ios.rotuloSec,
+    marginTop: -2,
+  },
+  nota: { fontSize: 10, fontWeight: "500", color: ios.rotuloSec },
+  boletins: { flexDirection: "row", gap: 10 },
   boletim: {
-    height: 38,
-    paddingHorizontal: 12,
-    borderRadius: 11,
+    flex: 1,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 999,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     ...continuo,
   },
-  boletimTexto: { fontSize: 15, fontWeight: "700", color: "#FFFFFF", letterSpacing: 0.5 },
+  boletimTexto: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    letterSpacing: 0.5,
+  },
 });

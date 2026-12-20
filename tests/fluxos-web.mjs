@@ -14,7 +14,7 @@ const waitFor = async (condition, label, document) => {
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
   }
   throw new Error(
-    `Tempo excedido: ${label}\n${document.body.textContent.slice(0, 3000)}`,
+    `Tempo excedido: ${label}\n${document.body.textContent.slice(0, 3000)}\n${errors.map((error) => error.message).join("\n")}`,
   );
 };
 
@@ -94,7 +94,15 @@ try {
   assert.ok(text().includes("SBCY") && text().includes("SBBR"));
   assert.ok(text().includes("PREVISTO · UTC12:00"));
   assert.ok(text().includes("PAX4"));
-  assert.ok(text().includes("METAR") && text().includes("Indisponível"));
+  await waitFor(
+    () =>
+      text().includes("METAR") &&
+      text().includes("TAF") &&
+      text().includes("Fonte: Open-Meteo"),
+    "boletins e previsão semanal",
+    document,
+  );
+  assert.ok(text().includes("Previsão semanal"));
   const respostas = [...dom.window.qaResponses];
   for (const path of [
     "/api/colaborador/perfil",
@@ -109,6 +117,20 @@ try {
   assert.ok(
     !text().includes("Alguns dados não puderam ser atualizados"),
     `dashboard exibiu erro parcial; respostas: ${JSON.stringify(respostas)}`,
+  );
+  const menuButton = document.querySelector(
+    '[aria-label="Abrir menu do aplicativo"]',
+  );
+  assert.ok(menuButton, "botão do menu geral está visível");
+  menuButton.click();
+  await waitFor(
+    () =>
+      text().includes("Todos os menus") &&
+      text().includes("Consulta de aeródromo") &&
+      text().includes("Diário de bordo") &&
+      text().includes("Manutenção"),
+    "menu geral com todos os módulos",
+    document,
   );
   assert.equal(
     errors.length,

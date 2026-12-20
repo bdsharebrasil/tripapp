@@ -58,6 +58,26 @@ export async function criarServidorQA() {
           typeof input === "string" ? input : input.url,
           location.origin,
         );
+        if (url.hostname === "api.open-meteo.com") {
+          window.qaResponses.push({ path: url.pathname, status: 200 });
+          const firstDay = new Date();
+          const dates = Array.from({ length: 7 }, (_, index) => {
+            const date = new Date(firstDay);
+            date.setDate(date.getDate() + index);
+            return date.toLocaleDateString("sv-SE");
+          });
+          return new Response(JSON.stringify({
+            daily: {
+              time: dates,
+              temperature_2m_max: [27, 28, 29, 26, 25, 30, 31],
+              temperature_2m_min: [17, 18, 19, 16, 15, 20, 21],
+              weather_code: [0, 2, 3, 45, 61, 80, 95]
+            }
+          }), {
+            status: 200,
+            headers: { "content-type": "application/json" }
+          });
+        }
         if (url.hostname !== "api.share-brasil.com") return realFetch(input, init);
         const json = (value, status = 200) => {
           window.qaResponses.push({ path: url.pathname, status });
@@ -89,6 +109,20 @@ export async function criarServidorQA() {
         }
         if (url.pathname === "/api/financeiro/relatorios-despesa-viagem/minhas") {
           return json({ relatorios: [] });
+        }
+        if (url.pathname.startsWith("/api/rotaer/")) {
+          return json({
+            icao: url.pathname.split("/").at(-1),
+            name: "Aeroporto de teste",
+            coordinates: { lat: -23.5, lng: -46.6 }
+          });
+        }
+        if (url.pathname.startsWith("/api/v1/weather/")) {
+          return json({
+            loc: url.pathname.split("/").at(-1),
+            metar: "METAR SBMT 201200Z 14008KT 9999 SCT025 24/17 Q1018=",
+            taf: "TAF SBMT 201100Z 2012/2112 14008KT CAVOK"
+          });
         }
         return json({ error: "Rota não prevista no teste: " + url.pathname }, 404);
       };
