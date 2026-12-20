@@ -127,7 +127,6 @@ try {
   await waitFor(
     () =>
       text().includes("Todos os menus") &&
-      text().includes("Consulta de aeródromo") &&
       text().includes("Diário de bordo") &&
       text().includes("Manutenção"),
     "menu geral com todos os módulos",

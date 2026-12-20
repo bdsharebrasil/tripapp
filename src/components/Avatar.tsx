@@ -10,11 +10,13 @@ export function Avatar({
   disponivel,
   versao = 0,
   tamanho = 58,
+  encaixe = "contain",
 }: {
   nome: string;
   disponivel?: boolean;
   versao?: number;
   tamanho?: number;
+  encaixe?: "contain" | "cover";
 }) {
   const [uri, setUri] = useState<string | null>(null);
   useEffect(() => {
@@ -39,28 +41,36 @@ export function Avatar({
       })().catch(() => undefined);
     return () => controller.abort();
   }, [disponivel, versao, nome]);
-  const style = {
-    width: tamanho,
-    height: tamanho,
-    borderRadius: tamanho * 0.34,
-  };
+
+  const raio = tamanho * 0.34;
+  const raioInterno = Math.max(0, raio - 1);
+
   return (
     <View
       accessibilityLabel={`Foto de ${nome || "tripulante"}`}
-      style={[
-        style,
-        {
-          backgroundColor: tema.elevado,
-          borderWidth: 1,
-          borderColor: tema.borda,
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
-        },
-      ]}
+      style={{
+        width: tamanho,
+        height: tamanho,
+        borderRadius: raio,
+        backgroundColor: tema.elevado,
+        borderWidth: 1,
+        borderColor: tema.borda,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      }}
     >
       {uri ? (
-        <Image source={{ uri }} style={style} onError={() => setUri(null)} />
+        <Image
+          source={{ uri }}
+          resizeMode={encaixe}
+          style={{
+            width: "100%",
+            height: "100%",
+            borderRadius: raioInterno,
+          }}
+          onError={() => setUri(null)}
+        />
       ) : (
         <Text
           style={{

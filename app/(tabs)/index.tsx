@@ -39,13 +39,15 @@ import { BotaoVidro } from "@/src/features/home/estilo-ios/Vidro";
 import { Simbolo } from "@/src/features/home/estilo-ios/Simbolo";
 import { AtalhosIOS } from "@/src/features/home/estilo-ios/AtalhosIOS";
 import { ControleSegmentado } from "@/src/features/home/estilo-ios/ControleSegmentado";
-import { PrevisaoCard } from "@/src/features/home/estilo-ios/PrevisaoCard";
+import { PrevisaoHoras } from "@/src/features/home/estilo-ios/PrevisaoHoras";
 import { TilesAerodromo } from "@/src/features/home/estilo-ios/TilesAerodromo";
 import { GrupoLista, LinhaLista } from "@/src/features/home/estilo-ios/ListaAgrupada";
 import { FolhaIOS } from "@/src/features/home/estilo-ios/FolhaIOS";
 import { ios } from "@/src/features/home/estilo-ios/tokens";
 import {
+  buscarClimaAgora,
   buscarPrevisaoSemanal,
+  type ClimaAgora,
   type PrevisaoDia,
 } from "@/src/features/home/previsaoDiaria";
 import {
@@ -117,18 +119,13 @@ type LocalHome = {
 
 const MENU_NAVEGACAO: { titulo: string; icone: Icone; path: Href }[] = [
   { titulo: "Início", icone: "home", path: "/(tabs)" },
-  { titulo: "Meus voos", icone: "airplane", path: "/(tabs)/agenda" },
+  { titulo: "Voos", icone: "airplane", path: "/(tabs)/agenda" },
   {
     titulo: "Diário de bordo",
     icone: "book-open",
     path: "/(tabs)/diario",
   },
   { titulo: "Plano de voo", icone: "navigation", path: "/(tabs)/plano-voo" },
-  {
-    titulo: "Consulta de aeródromo",
-    icone: "map",
-    path: "/consulta-aerodromo",
-  },
   {
     titulo: "Despesas e relatórios",
     icone: "file-text",
@@ -272,8 +269,7 @@ export default function HomeScreen() {
   const [previsaoSemanal, setPrevisaoSemanal] = useState<PrevisaoDia[] | null>(
     null,
   );
-  const [carregandoPrevisao, setCarregandoPrevisao] = useState(false);
-  const [erroPrevisao, setErroPrevisao] = useState("");
+  const [climaAgora, setClimaAgora] = useState<ClimaAgora | null>(null);
   const [menuVisivel, setMenuVisivel] = useState(false);
   const [configVisivel, setConfigVisivel] = useState(false);
   const [localConfigVisivel, setLocalConfigVisivel] = useState(false);
@@ -448,22 +444,34 @@ export default function HomeScreen() {
   useEffect(() => {
     let ativo = true;
     setPrevisaoSemanal(null);
-    setErroPrevisao("");
-    setCarregandoPrevisao(true);
     buscarPrevisaoSemanal(localHome.codigo)
       .then((resposta) => {
         if (ativo) setPrevisaoSemanal(resposta);
       })
       .catch(() => {
-        if (ativo) {
-          setErroPrevisao("Não foi possível carregar a previsão semanal.");
-        }
-      })
-      .finally(() => {
-        if (ativo) setCarregandoPrevisao(false);
+        if (ativo) setPrevisaoSemanal(null);
       });
     return () => {
       ativo = false;
+    };
+  }, [localHome.codigo]);
+
+  useEffect(() => {
+    let ativo = true;
+    setClimaAgora(null);
+    const atualizar = () =>
+      buscarClimaAgora(localHome.codigo)
+        .then((resposta) => {
+          if (ativo) setClimaAgora(resposta);
+        })
+        .catch(() => {
+          if (ativo) setClimaAgora(null);
+        });
+    void atualizar();
+    const timer = setInterval(() => void atualizar(), 5 * 60 * 1000);
+    return () => {
+      ativo = false;
+      clearInterval(timer);
     };
   }, [localHome.codigo]);
 
@@ -549,7 +557,6 @@ export default function HomeScreen() {
   const [boletim, setBoletim] = useState<"METAR" | "TAF" | null>(null);
   const m = lerMetar(clima?.metar);
   const temperatura = m.temperatura ?? clima?.temperature_c ?? null;
-  const codigoClima = clima?.metar ? m.condicao.codigo : "not-available";
   const condicaoTexto = clima?.metar
     ? m.condicao.texto
     : carregandoClima
@@ -558,9 +565,9 @@ export default function HomeScreen() {
   const previsao: PrevisaoDia[] = previsaoSemanal?.length
     ? previsaoSemanal
     : lerPrevisaoDiaria(clima?.taf).map((item) => ({ ...item, hoje: false }));
-  const fontePrevisao = previsaoSemanal?.length ? "Open-Meteo" : "TAF";
-  const maximaHoje = previsao.find((d) => d.hoje)?.temperatura ?? null;
-  const noite = hora < 6 || hora >= 18;
+  const diaHoje = previsao.find((d) => d.hoje);
+  const maximaHoje = diaHoje?.temperatura ?? null;
+  const minimaHoje = diaHoje?.minima ?? null;
   const agora = new Date();
   const dataExtenso = `${DIAS[agora.getDay()]}, ${agora.getDate()} de ${MESES[agora.getMonth()]}`;
   const icaoAtual = clima?.loc || localHome.codigo;
@@ -577,7 +584,7 @@ export default function HomeScreen() {
   return (
     <View style={s.root}>
       <StatusBar style="light" />
-      <FundoCeu codigo={codigoClima} noite={noite} />
+      <FundoCeu />
       <SafeAreaView edges={["top"]} style={s.safe}>
         {!!error && (
           <ErroConsulta mensagem={error} atualizar={() => void load()} />
@@ -635,19 +642,20 @@ export default function HomeScreen() {
             <HeroClima
               local={localHome.nome}
               icao={icaoAtual}
+              data={dataExtenso}
               temperatura={temperatura}
               condicao={condicaoTexto}
+              sensacao={climaAgora?.sensacao ?? null}
               maxima={maximaHoje}
+              minima={minimaHoje}
               carregando={carregandoClima}
               aoEditarLocal={() => setLocalConfigVisivel(true)}
             />
 
-            <PrevisaoCard
-              dias={previsao}
-              carregando={carregandoPrevisao}
-              erro={erroPrevisao}
-              fonte={fontePrevisao}
-            />
+            {climaAgora && climaAgora.horas.length > 0 && (
+              <PrevisaoHoras horas={climaAgora.horas} />
+            )}
+
             <TilesAerodromo
               dados={clima}
               icao={icaoAtual}
@@ -768,7 +776,6 @@ export default function HomeScreen() {
               </View>
             )}
 
-            <Text style={s.rodape}>{dataExtenso}</Text>
           </ScrollView>
         )}
       </SafeAreaView>
@@ -907,7 +914,6 @@ const COR_MENU: Record<string, string> = {
   "Meus voos": ios.azul,
   "Diário de bordo": ios.ciano,
   "Plano de voo": ios.ciano,
-  "Consulta de aeródromo": ios.ciano,
   "Despesas e relatórios": ios.laranja,
   Financeiro: ios.verde,
   Manutenção: ios.vermelho,
@@ -973,12 +979,6 @@ const s = StyleSheet.create({
   vazio: { padding: 20, alignItems: "center", gap: 4 },
   vazioTitulo: { fontSize: 17, fontWeight: "600", color: "#FFFFFF" },
   vazioApoio: { fontSize: 13, color: ios.rotuloSec, textAlign: "center" },
-  rodape: {
-    textAlign: "center",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.6)",
-    marginTop: -4,
-  },
   legendaFolha: { fontSize: 13, color: ios.rotuloSec, paddingHorizontal: 4 },
   erroFolha: { fontSize: 13, color: ios.vermelho, paddingHorizontal: 4, marginTop: -8 },
   campoLinha: {

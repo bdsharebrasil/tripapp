@@ -1,26 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSegments, type Href } from "expo-router";
-import { Tabs } from "expo-router/js-tabs";
 import {
   AccessibilityInfo,
-  Animated,
-  Easing,
   Keyboard,
   PanResponder,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import Animated, {
+  interpolateColor,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  type SharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { Icon, Toque, type Icone } from "./ui";
-
-type Props = Parameters<
-  NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
->[0];
-
-type RotaTab = (typeof ORDEM_ROTAS)[number];
 
 const ORDEM_ROTAS = [
   "agenda",
@@ -30,68 +28,250 @@ const ORDEM_ROTAS = [
   "perfil",
 ] as const;
 
-const ITENS: Record<
-  RotaTab,
-  { titulo: string; icone: Icone; accent: string }
-> = {
-  agenda: { titulo: "Meus voos", icone: "airplane", accent: "#38BDF8" },
-  "plano-voo": { titulo: "Plano", icone: "map", accent: "#A78BFA" },
-  index: { titulo: "Início", icone: "home", accent: "#2F70E8" },
-  financeiro: { titulo: "Financeiro", icone: "wallet", accent: "#34D399" },
-  perfil: { titulo: "Perfil", icone: "user", accent: "#F59E0B" },
-};
+type RotaTab = (typeof ORDEM_ROTAS)[number];
 
-const TEMAS = {
-  dark: {
-    barra: "#111B2B",
-    borda: "rgba(255, 255, 255, 0.12)",
-    bead: "#F5C542",
-    textoAtivo: "#F5C542",
-    iconeInativo: "#9AA3BC",
-    textoInativo: "#C8D0E3",
-    sombra: "#000000",
-  },
-  light: {
-    barra: "#F5F2FA",
-    borda: "rgba(26, 20, 32, 0.10)",
-    bead: "#1A1420",
-    textoAtivo: "#FFFFFF",
-    iconeInativo: "#5D5470",
-    textoInativo: "#4A425C",
-    sombra: "#1A1420",
-  },
+const ITENS: Record<RotaTab, { titulo: string; icone: Icone; accent: string }> =
+  {
+    agenda: { titulo: "Voos", icone: "airplane", accent: "#38BDF8" },
+    "plano-voo": { titulo: "Plano", icone: "map", accent: "#A78BFA" },
+    index: { titulo: "Início", icone: "home", accent: "#2F70E8" },
+    financeiro: { titulo: "Financeiro", icone: "wallet", accent: "#34D399" },
+    perfil: { titulo: "Perfil", icone: "user", accent: "#F59E0B" },
+  };
+
+const ALTURA = 78;
+
+const PALETA = {
+  plateHi: "#1b1529",
+  plateLo: "#0c0814",
+  iconeInativo: "#a79eb8",
+  iconeAtivo: "#1a1420",
+  cast: "rgba(0,0,0,.74)",
 } as const;
 
-interface BarraMeniscusProps {
-  rotasVisiveis: RotaTab[];
-  ativa: string;
-  tema?: "dark" | "light";
-  onSelect: (nome: RotaTab) => void;
+const MOLA_TAP = {
+  stiffness: 140,
+  damping: 24,
+  mass: 1,
+  overshootClamping: true,
+};
+const MOLA_ARRASTE = {
+  stiffness: 900,
+  damping: 60,
+  mass: 1,
+  overshootClamping: true,
+};
+
+type Geo = {
+  W: number;
+  H: number;
+  R: number;
+  D: number;
+  RB: number;
+  S: number;
+  pad: number;
+  cell: number;
+};
+
+const GEO_VAZIO: Geo = { W: 0, H: ALTURA, R: 0, D: 0, RB: 0, S: 0, pad: 0, cell: 0 };
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+function limitar(v: number, a: number, b: number) {
+  "worklet";
+  return v < a ? a : v > b ? b : v;
+}
+
+function slotDe(g: { pad: number; cell: number }, i: number) {
+  "worklet";
+  return g.pad + (i + 0.5) * g.cell;
+}
+
+function curvaAba(x: number, g: Geo, i: number) {
+  "worklet";
+  if (g.cell <= 0) return 0;
+  const dx = Math.abs(x - slotDe(g, i));
+  const t = limitar(1 - dx / (g.cell * 0.55), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function forcaLiquida(alvo: number, x: number, cell: number, arrastando: boolean) {
+  "worklet";
+  return (
+    limitar((alvo - x) / Math.max(cell * 0.5, 1), -1, 1) *
+    (arrastando ? 0.5 : 1)
+  );
+}
+
+function alcance(s: number, rb: number, by: number) {
+  "worklet";
+  return Math.sqrt(Math.max((s + rb) ** 2 - (s - by) ** 2, 1));
+}
+
+// Encaixe único: dois ombros tangentes e uma tigela que envolve a bolinha.
+function caminhoSocket(g: Geo, bx: number, sL: number, sR: number) {
+  "worklet";
+  const W = g.W;
+  const H = g.H;
+  const R = g.R;
+  const rb = g.RB;
+  const by = 0;
+  const lado = (s: number, sinal: number) => {
+    const L = s + rb;
+    const sx = bx + sinal * alcance(s, rb, by);
+    return { sx, tx: sx + ((bx - sx) / L) * s, ty: s + ((by - s) / L) * s };
+  };
+  const A = lado(sL, -1);
+  const B = lado(sR, 1);
+  const a0 = Math.atan2(A.ty - by, A.tx - bx);
+  const a1 = Math.atan2(B.ty - by, B.tx - bx);
+  let varredura = ((a0 - a1) * 180) / Math.PI;
+  while (varredura < 0) varredura += 360;
+  const grande = varredura > 180 ? 1 : 0;
+  const n = (v: number) => v.toFixed(2);
+  return (
+    `M0 ${n(R)}A${n(R)} ${n(R)} 0 0 1 ${n(R)} 0` +
+    `L${n(limitar(A.sx, R, W - R))} 0` +
+    `A${n(sL)} ${n(sL)} 0 0 1 ${n(A.tx)} ${n(A.ty)}` +
+    `A${n(rb)} ${n(rb)} 0 ${grande} 0 ${n(B.tx)} ${n(B.ty)}` +
+    `A${n(sR)} ${n(sR)} 0 0 1 ${n(limitar(B.sx, R, W - R))} 0` +
+    `L${n(W - R)} 0A${n(R)} ${n(R)} 0 0 1 ${n(W)} ${n(R)}` +
+    `L${n(W)} ${n(H - R)}A${n(R)} ${n(R)} 0 0 1 ${n(W - R)} ${n(H)}` +
+    `L${n(R)} ${n(H)}A${n(R)} ${n(R)} 0 0 1 0 ${n(H - R)}Z`
+  );
+}
+
+function calcularGeo(W: number, count: number): Geo {
+  const H = ALTURA;
+  const pad = limitar(W * 0.105, 26, 54);
+  const cell = (W - 2 * pad) / count;
+  const R = limitar(H * 0.2, 13, 20);
+  const sala = pad + cell / 2 - R - 6;
+  let D = Math.min(H * 0.68, cell * 0.78);
+  for (let i = 0; i < 3; i++) {
+    const hw = alcance(D * 0.22, D / 2 + 6, 0);
+    if (hw <= sala) break;
+    D *= sala / hw;
+  }
+  D = Math.max(Math.round(D), 30);
+  return { W, H, R, D, RB: D / 2 + 6, S: D * 0.22, pad, cell };
+}
+
+function iconeDe(nome: RotaTab, cor: string, peso: number) {
+  if (nome === "agenda") {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24">
+        <Path
+          d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16Z"
+          fill={cor}
+        />
+      </Svg>
+    );
+  }
+  return (
+    <Icon name={ITENS[nome].icone} size={22} strokeWidth={peso} color={cor} />
+  );
+}
+
+type AbaProps = {
+  nome: RotaTab;
+  indice: number;
+  geo: SharedValue<Geo>;
+  x: SharedValue<number>;
+  arrastando: SharedValue<boolean>;
+  ativoIdx: SharedValue<number>;
+  selecionada: boolean;
+  onPress: () => void;
+};
+
+function Aba({
+  nome,
+  indice,
+  geo,
+  x,
+  arrastando,
+  ativoIdx,
+  selecionada,
+  onPress,
+}: AbaProps) {
+  const meta = ITENS[nome];
+
+  const estiloFrame = useAnimatedStyle(() => {
+    const t = curvaAba(x.value, geo.value, indice);
+    return { transform: [{ translateY: (-t * geo.value.H) / 2 }] };
+  });
+  const estiloInativo = useAnimatedStyle(() => ({
+    opacity: 1 - curvaAba(x.value, geo.value, indice),
+  }));
+  const estiloAtivo = useAnimatedStyle(() => ({
+    opacity: curvaAba(x.value, geo.value, indice),
+  }));
+  const estiloRotulo = useAnimatedStyle(() => {
+    const t = curvaAba(x.value, geo.value, indice);
+    const mostra = arrastando.value || ativoIdx.value === indice ? 1 : 0;
+    return {
+      opacity: t * mostra,
+      transform: [{ translateY: (1 - t) * 7 }],
+    };
+  });
+
+  return (
+    <Toque
+      haptico="selecao"
+      accessibilityRole="tab"
+      accessibilityLabel={meta.titulo}
+      accessibilityState={{ selected: selecionada }}
+      onPress={onPress}
+      style={s.aba}
+    >
+      <Animated.View style={[s.frameIcone, estiloFrame]}>
+        <Animated.View
+          style={[StyleSheet.absoluteFill, s.centro, estiloInativo]}
+        >
+          {iconeDe(nome, PALETA.iconeInativo, 1.9)}
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, s.centro, estiloAtivo]}>
+          {iconeDe(nome, PALETA.iconeAtivo, 2.4)}
+        </Animated.View>
+      </Animated.View>
+      <Animated.Text
+        numberOfLines={1}
+        style={[s.rotulo, { color: meta.accent }, estiloRotulo]}
+      >
+        {meta.titulo}
+      </Animated.Text>
+    </Toque>
+  );
 }
 
 function BarraMeniscus({
   rotasVisiveis,
   ativa,
-  tema = "dark",
   onSelect,
-}: BarraMeniscusProps) {
+}: {
+  rotasVisiveis: RotaTab[];
+  ativa: string;
+  onSelect: (nome: RotaTab) => void;
+}) {
   const insets = useSafeAreaInsets();
-  const [keyboard, setKeyboard] = useState(false);
+  const [teclado, setTeclado] = useState(false);
   const [reduzir, setReduzir] = useState(false);
-  const [larguraTrilha, setLarguraTrilha] = useState(0);
-  const [arrastando, setArrastando] = useState(false);
+  const [geoJS, setGeoJS] = useState<Geo | null>(null);
 
-  const pal = TEMAS[tema];
   const count = Math.max(1, rotasVisiveis.length);
   const indiceAtivo = Math.max(
     0,
     rotasVisiveis.findIndex((r) => r === ativa),
   );
+  const cores = rotasVisiveis.map((r) => ITENS[r].accent);
 
-  const beadX = useRef(new Animated.Value(0)).current;
-  const beadScale = useRef(new Animated.Value(1)).current;
-  const dragStartX = useRef(0);
-  const larguraRef = useRef(0);
+  const geo = useSharedValue<Geo>(GEO_VAZIO);
+  const x = useSharedValue(0);
+  const alvo = useSharedValue(0);
+  const arrastando = useSharedValue(false);
+  const ativoIdx = useSharedValue(indiceAtivo);
+  const visivel = useSharedValue(0);
+  const inicioX = useRef(0);
   const rotasRef = useRef(rotasVisiveis);
   rotasRef.current = rotasVisiveis;
 
@@ -105,10 +285,10 @@ function BarraMeniscus({
       setReduzir,
     );
     const show = Keyboard.addListener("keyboardDidShow", () =>
-      setKeyboard(true),
+      setTeclado(true),
     );
     const hide = Keyboard.addListener("keyboardDidHide", () =>
-      setKeyboard(false),
+      setTeclado(false),
     );
     return () => {
       ativo = false;
@@ -118,93 +298,118 @@ function BarraMeniscus({
     };
   }, []);
 
-  const larguraCelula = larguraTrilha > 0 ? larguraTrilha / count : 0;
+  const irPara = (i: number) => {
+    ativoIdx.value = i;
+    const g = geo.value;
+    if (g.cell <= 0) return;
+    const destino = slotDe(g, i);
+    if (Math.abs(alvo.value - destino) < 0.5) return;
+    alvo.value = destino;
+    x.value = reduzir ? destino : withSpring(destino, MOLA_TAP);
+  };
 
   useEffect(() => {
-    if (larguraCelula <= 0 || arrastando) return;
-    const alvo = indiceAtivo * larguraCelula;
-    if (reduzir) {
-      beadX.setValue(alvo);
-      return;
-    }
-    Animated.spring(beadX, {
-      toValue: alvo,
-      stiffness: 140,
-      damping: 20,
-      mass: 0.9,
-      useNativeDriver: true,
-    }).start();
-  }, [indiceAtivo, larguraCelula, arrastando, reduzir, beadX]);
+    if (!geoJS) return;
+    geo.value = geoJS;
+    visivel.value = 1;
+    alvo.value = slotDe(geoJS, ativoIdx.value);
+    x.value = alvo.value;
+  }, [geoJS]);
+
+  useEffect(() => {
+    irPara(indiceAtivo);
+  }, [indiceAtivo]);
+
+  const aoEscolher = (nome: RotaTab) => {
+    irPara(rotasVisiveis.indexOf(nome));
+    onSelect(nome);
+  };
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_, g) =>
-          Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+        onMoveShouldSetPanResponder: (_, gesto) =>
+          Math.abs(gesto.dx) > 8 && Math.abs(gesto.dx) > Math.abs(gesto.dy) * 1.4,
         onPanResponderGrant: () => {
-          setArrastando(true);
-          beadX.stopAnimation((val) => {
-            dragStartX.current = val;
-          });
-          if (!reduzir) {
-            Animated.timing(beadScale, {
-              toValue: 1.06,
-              duration: 140,
-              easing: Easing.out(Easing.quad),
-              useNativeDriver: true,
-            }).start();
-          }
+          inicioX.current = x.value;
+          arrastando.value = true;
         },
-        onPanResponderMove: (_, g) => {
-          const maxX = Math.max(0, larguraRef.current * (count - 1));
-          const proximo = Math.max(0, Math.min(maxX, dragStartX.current + g.dx));
-          beadX.setValue(proximo);
+        onPanResponderMove: (_, gesto) => {
+          const g = geo.value;
+          if (g.cell <= 0) return;
+          const p = limitar(
+            inicioX.current + gesto.dx,
+            slotDe(g, 0),
+            slotDe(g, count - 1),
+          );
+          alvo.value = p;
+          x.value = reduzir ? p : withSpring(p, MOLA_ARRASTE);
         },
-        onPanResponderRelease: (_, g) => {
-          const cell = larguraRef.current;
-          const maxX = Math.max(0, cell * (count - 1));
-          const solto = Math.max(0, Math.min(maxX, dragStartX.current + g.dx));
-          const idx =
-            cell > 0
-              ? Math.max(0, Math.min(count - 1, Math.round(solto / cell)))
-              : 0;
-          const alvo = idx * cell;
-
-          Animated.parallel([
-            Animated.spring(beadX, {
-              toValue: alvo,
-              stiffness: 140,
-              damping: 20,
-              useNativeDriver: true,
-            }),
-            Animated.spring(beadScale, {
-              toValue: 1,
-              stiffness: 140,
-              damping: 20,
-              useNativeDriver: true,
-            }),
-          ]).start(() => setArrastando(false));
-
-          const rotaEscolhida = rotasRef.current[idx];
-          if (rotaEscolhida) onSelect(rotaEscolhida);
+        onPanResponderRelease: () => {
+          arrastando.value = false;
+          const g = geo.value;
+          if (g.cell <= 0) return;
+          const idx = limitar(
+            Math.round((alvo.value - g.pad - g.cell / 2) / g.cell),
+            0,
+            count - 1,
+          );
+          irPara(idx);
+          const rota = rotasRef.current[idx];
+          if (rota) onSelect(rota);
         },
         onPanResponderTerminate: () => {
-          setArrastando(false);
-          beadScale.setValue(1);
+          arrastando.value = false;
+          irPara(ativoIdx.value);
         },
       }),
-    [beadScale, beadX, count, onSelect, reduzir],
+    [count, reduzir, onSelect],
   );
 
-  if (keyboard) return null;
+  const animacaoCaminho = useAnimatedProps(() => {
+    const g = geo.value;
+    const q = forcaLiquida(alvo.value, x.value, g.cell, arrastando.value);
+    const mag = Math.abs(q);
+    const sL = limitar(g.S * (1 + 0.06 * mag + 0.4 * q), g.S * 0.55, g.S * 2.1);
+    const sR = limitar(g.S * (1 + 0.06 * mag - 0.4 * q), g.S * 0.55, g.S * 2.1);
+    return { d: caminhoSocket(g, x.value, sL, sR) };
+  });
 
-  const itemAtivo = ITENS[(ativa as RotaTab) in ITENS ? (ativa as RotaTab) : "index"];
+  const estiloBolinha = useAnimatedStyle(() => {
+    const g = geo.value;
+    if (g.cell <= 0) return { opacity: 0 };
+    const q = forcaLiquida(alvo.value, x.value, g.cell, arrastando.value);
+    const sx = 1 + 0.06 * Math.min(Math.abs(q), 1);
+    const cor = interpolateColor(
+      x.value,
+      cores.map((_, i) => slotDe(g, i)),
+      cores,
+    );
+    return {
+      width: g.D,
+      height: g.D,
+      borderRadius: g.D / 2,
+      opacity: visivel.value,
+      backgroundColor: cor,
+      shadowColor: cor,
+      transform: [
+        { translateX: x.value - g.D / 2 },
+        { translateY: -g.D / 2 },
+        { scaleX: sx },
+        { scaleY: 1 / sx },
+      ],
+    };
+  });
 
-  const onLayoutTrilha = (e: LayoutChangeEvent) => {
-    const w = e.nativeEvent.layout.width;
-    setLarguraTrilha(w);
-    larguraRef.current = w / count;
+  if (teclado) return null;
+
+  const aoLayout = (e: LayoutChangeEvent) => {
+    const W = Math.round(e.nativeEvent.layout.width);
+    if (W < 40) return;
+    setGeoJS((anterior) =>
+      anterior?.W === W ? anterior : calcularGeo(W, count),
+    );
   };
 
   return (
@@ -212,101 +417,55 @@ function BarraMeniscus({
       pointerEvents="box-none"
       style={[
         s.wrapper,
-        { bottom: Math.max(12, insets.bottom), zIndex: 1000, elevation: 1000 },
+        { bottom: Math.max(12, insets.bottom) },
       ]}
     >
-      <View
-        accessibilityRole="tablist"
-        style={[
-          s.bar,
-          {
-            backgroundColor: pal.barra,
-            borderColor: pal.borda,
-            shadowColor: pal.sombra,
-          },
-        ]}
-        {...panResponder.panHandlers}
-      >
-        {/* Ambient wash sutil com a cor da aba ativa */}
+      <View style={s.dock} onLayout={aoLayout}>
+        <View pointerEvents="none" style={s.chao} />
+        <Svg
+          width={geoJS?.W ?? 0}
+          height={ALTURA}
+          style={StyleSheet.absoluteFill}
+        >
+          <Defs>
+            <LinearGradient id="menisco-plate" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={PALETA.plateHi} />
+              <Stop offset="1" stopColor={PALETA.plateLo} />
+            </LinearGradient>
+            <LinearGradient id="menisco-rim" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#ffffff" stopOpacity={0.6} />
+              <Stop offset="1" stopColor="#ffffff" stopOpacity={0.06} />
+            </LinearGradient>
+          </Defs>
+          <AnimatedPath
+            animatedProps={animacaoCaminho}
+            fill="url(#menisco-plate)"
+            stroke="url(#menisco-rim)"
+            strokeWidth={1}
+          />
+        </Svg>
+
+        <Animated.View pointerEvents="none" style={[s.bolinha, estiloBolinha]} />
+
         <View
-          pointerEvents="none"
-          style={[
-            s.ambientWash,
-            { backgroundColor: `${itemAtivo.accent}22` },
-          ]}
-        />
-
-        <View onLayout={onLayoutTrilha} style={s.track}>
-          {larguraCelula > 0 && (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                s.bead,
-                {
-                  width: larguraCelula,
-                  transform: [{ translateX: beadX }, { scale: beadScale }],
-                },
-              ]}
-            >
-              <View
-                style={[
-                  s.beadInner,
-                  {
-                    backgroundColor: pal.bead,
-                    borderColor: "#FFE28A",
-                  },
-                ]}
-              />
-            </Animated.View>
-          )}
-
-          {rotasVisiveis.map((nome) => {
-            const meta = ITENS[nome];
-            const isAtiva = nome === ativa;
-            return (
-              <Toque
-                key={nome}
-                haptico="selecao"
-                accessibilityRole="tab"
-                accessibilityLabel={meta.titulo}
-                accessibilityState={{ selected: isAtiva }}
-                aria-selected={isAtiva}
-                onPress={() => onSelect(nome)}
-                style={s.tab}
-              >
-                <View style={s.tabContent}>
-                  <View style={s.iconeFrame}>
-                    {nome === "agenda" ? (
-                      <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Path
-                          d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16Z"
-                          fill={isAtiva ? "#111B2B" : pal.iconeInativo}
-                        />
-                      </Svg>
-                    ) : (
-                      <Icon
-                        name={meta.icone}
-                        size={20}
-                        strokeWidth={isAtiva ? 2.4 : 1.9}
-                        color={isAtiva ? "#111B2B" : pal.iconeInativo}
-                      />
-                    )}
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      s.label,
-                      {
-                        color: isAtiva ? pal.textoAtivo : pal.textoInativo,
-                      },
-                    ]}
-                  >
-                    {meta.titulo}
-                  </Text>
-                </View>
-              </Toque>
-            );
-          })}
+          accessibilityRole="tablist"
+          accessibilityLabel="Seções"
+          style={[s.trilha, { paddingHorizontal: geoJS?.pad ?? 0 }]}
+          {...panResponder.panHandlers}
+        >
+          {rotasVisiveis.map((nome, i) => (
+            <Aba
+              key={nome}
+              nome={nome}
+              indice={i}
+              geo={geo}
+              x={x}
+              arrastando={arrastando}
+              ativoIdx={ativoIdx}
+              selecionada={nome === ativa}
+              onPress={() => aoEscolher(nome)}
+            />
+          ))}
         </View>
       </View>
     </View>
@@ -353,35 +512,6 @@ export function MenuInferiorGlobal() {
     <BarraMeniscus
       rotasVisiveis={[...ORDEM_ROTAS]}
       ativa={selected}
-      tema="dark"
-      onSelect={handleSelect}
-    />
-  );
-}
-
-export function MenuInferior({ state }: Props) {
-  const router = useRouter();
-
-  const rotasVisiveis = ORDEM_ROTAS.filter((nome) =>
-    state.routes.some((r) => r.name === nome),
-  );
-
-  const selected = state.routes[state.index]?.name ?? "";
-  const visible = ITENS[selected as RotaTab] ? selected : "";
-
-  const handleSelect = (nome: RotaTab) => {
-    if (nome === "index") {
-      router.replace("/(tabs)" as Href);
-    } else if (nome !== selected) {
-      router.navigate(`/(tabs)/${nome}` as Href);
-    }
-  };
-
-  return (
-    <BarraMeniscus
-      rotasVisiveis={rotasVisiveis}
-      ativa={visible}
-      tema="dark"
       onSelect={handleSelect}
     />
   );
@@ -392,62 +522,64 @@ const s = StyleSheet.create({
     position: "absolute",
     left: 12,
     right: 12,
+    zIndex: 1000,
+    elevation: 1000,
   },
-  bar: {
-    overflow: "hidden",
-    borderRadius: 999,
-    borderWidth: 1,
-    padding: 4,
-    shadowOpacity: 0.4,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-  },
-  ambientWash: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 999,
-  },
-  track: {
-    position: "relative",
-    flexDirection: "row",
-    alignItems: "center",
-    height: 58,
-  },
-  bead: {
-    position: "absolute",
-    top: 1,
-    height: 42,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  beadInner: {
-    width: 42,
-    height: 42,
+  dock: {
+    height: ALTURA,
+    width: "100%",
+    maxWidth: 460,
     alignSelf: "center",
-    borderRadius: 21,
-    borderWidth: 1.5,
   },
-  tab: {
+  chao: {
+    position: "absolute",
+    top: "46%",
+    bottom: "6%",
+    left: "7%",
+    right: "7%",
+    borderRadius: 999,
+    backgroundColor: PALETA.plateLo,
+    shadowColor: PALETA.cast,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 1,
+    shadowRadius: 22,
+  },
+  bolinha: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.42)",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.6,
+    shadowRadius: 26,
+  },
+  trilha: {
+    ...StyleSheet.absoluteFill,
+    flexDirection: "row",
+  },
+  aba: {
     flex: 1,
-    height: 58,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 2,
-  },
-  tabContent: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 1,
-    paddingHorizontal: 4,
-  },
-  iconeFrame: {
-    width: 42,
-    height: 42,
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
   },
-  label: {
+  frameIcone: {
+    width: 26,
+    height: 26,
+  },
+  centro: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rotulo: {
+    position: "absolute",
+    bottom: 10,
+    left: 0,
+    right: 0,
+    textAlign: "center",
     fontFamily: "Inter_600SemiBold",
-    fontSize: 9.5,
-    lineHeight: 12,
+    fontSize: 11,
+    letterSpacing: 0.6,
   },
 });

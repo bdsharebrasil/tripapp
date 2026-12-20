@@ -1,47 +1,24 @@
-import { useLocalSearchParams, useFocusEffect, useRouter } from "expo-router";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  ImageBackground,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import Animated, {
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
-import {
-  Cabecalho,
-  Vazio,
-  Icon,
-  Toque,
-  type Icone,
-} from "@/src/components/ui";
-import { CardAgendamento, selecionarAgendamentos, vooEncerrado } from "@/src/components/CardAgendamento";
-import { solicitacaoConcluida, ultimasSolicitacoesConcluidas } from "@/src/features/agenda/modelo";
-import { PreparacaoChecklist } from "@/src/features/checklist/PreparacaoChecklist";
-import { FotoAeronave } from "@/src/components/FotoAeronave";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Modal, StyleSheet, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
-import { obterImagemAeronave } from "@/src/lib/aeronave-imagem";
 import { abrirBriefingPdf } from "@/src/lib/briefing-pdf";
+import { VoosHomeScreen } from "@/src/features/voos/VoosHomeScreen";
+import { BriefingVooScreen } from "@/src/features/voos/BriefingVooScreen";
+import { ChecklistPreVooScreen } from "@/src/features/voos/ChecklistPreVooScreen";
+import { HorariosVooScreen } from "@/src/features/voos/HorariosVooScreen";
+import type {
+  BriefingVoo,
+  ChecklistPreVooVoo,
+  EstadoItemChecklist,
+  HorariosRegistro,
+  MeteorologiaAerodromo,
+  ShareUiState,
+  Voo,
+} from "@/src/features/voos/tipos";
 
-type Flight = {
+type FlightApi = {
   id: string;
   numero_voo?: string;
   origem?: string;
@@ -51,2135 +28,520 @@ type Flight = {
   data_agendada?: string;
   horario_previsto_agendamento?: string;
   duracao?: string | number;
-  duracao_minutos?: number | string;
-  tempo_voo?: string | number;
   matricula_registro?: string;
   modelo?: string;
   status?: string;
-  status_voo?: string;
-  situacao_voo?: string;
-  situacao?: string;
-  concluido?: boolean;
-  finalizado?: boolean;
-  concluido_em?: string | null;
-  finalizado_em?: string | null;
-  encerrado_em?: string | null;
-  socio_nome?: string | null;
   cliente_razao_social?: string | null;
-  piloto_id?: string | null;
-  copiloto_id?: string | null;
+  socio_nome?: string | null;
   piloto_nome?: string | null;
   copiloto_nome?: string | null;
-  perna_atual_origem?: string | null;
-  perna_atual_destino?: string | null;
-  perna_atual_horario_dep?: string | null;
-  perna_atual_horario_pouso?: string | null;
-  perna_atual_horario_corte?: string | null;
-  perna_atual?: {
-    origem?: string | null;
-    destino?: string | null;
+  pernas?: {
+    id?: string;
+    numero?: number;
+    origem?: string;
+    destino?: string;
+    horario_ac?: string | null;
     horario_dep?: string | null;
     horario_pouso?: string | null;
     horario_corte?: string | null;
-  } | null;
-  horario_previsto_pouso?: string | null;
-  solicitacao_id?: string;
-  numero_passageiros?: number | null;
-  aeronave_id?: string | null;
-  cliente_id?: string;
-  socio_id?: string;
-  url_imagem?: string | null;
-  aeronave_url_imagem?: string | null;
-  foto_aeronave?: string | null;
-  aeronave_foto_url?: string | null;
-  imagem_aeronave?: string | null;
-  aeronave?: {
-    url_imagem?: string | null;
-    image_url?: string | null;
-    foto_url?: string | null;
-    imagem_url?: string | null;
-  } | null;
+  }[];
 };
 
-type Leg = {
-  id: string;
-  numero: number;
-  origem: string;
-  destino: string;
-  horario_ac?: string | null;
-  horario_dep?: string | null;
-  horario_pouso?: string | null;
-  horario_corte?: string | null;
-  lancamento_diario_id?: string | null;
-  diario_confirmado?: number;
-  diario_assinado_pic?: string | null;
-  diario_fechado?: number;
+type DetailApi = {
+  voo: FlightApi & { mensagem?: string | null };
+  jornadas: {
+    id: string;
+    status: string;
+    pernas: {
+      id: string;
+      numero: number;
+      origem: string;
+      destino: string;
+      horario_ac?: string | null;
+      horario_dep?: string | null;
+      horario_pouso?: string | null;
+      horario_corte?: string | null;
+    }[];
+  }[];
 };
 
-type Journey = {
-  id: string;
-  status: string;
-  pernas: Leg[];
-  funcao_tripulante?: string;
-};
-
-type Detail = {
-  voo: Flight & {
-    mensagem?: string | null;
-    cliente_razao_social?: string | null;
-    piloto_nome?: string | null;
-    copiloto_nome?: string | null;
-  };
-  jornadas: Journey[];
-  hospedagens: Record<string, unknown>[];
-};
-
-const CORES = {
-  fundo: "#051428",
-  card: "#0B2442",
-  cardDestaque: "#10325B",
-  cardBorda: "rgba(120, 185, 255, 0.16)",
-  cardDestaqueBorda: "rgba(77, 166, 255, 0.42)",
-  pillBg: "#081C34",
-  destaque: "#168EFF",
-  ciano: "#4FD1FF",
-  cianoEscuro: "#05203B",
-  cianoSuave: "rgba(79, 209, 255, 0.14)",
-  verde: "#34D399",
-  verdeSuave: "rgba(52, 211, 153, 0.15)",
-  muted: "#7D93B0",
-  textoSecundario: "#B4C7DF",
-};
-
-const MESES_CURTOS = [
-  "Jan",
-  "Fev",
-  "Mar",
-  "Abr",
-  "Mai",
-  "Jun",
-  "Jul",
-  "Ago",
-  "Set",
-  "Out",
-  "Nov",
-  "Dez",
-];
-
-const FILTERS = [
-  ["todos", "Todos"],
-  ["aprovar", "A aprovar"],
-  ["aprovados", "Aprovados"],
-  ["historico", "Histórico"],
-] as const;
+type TelaAtiva =
+  | { tipo: "lista" }
+  | { tipo: "briefing"; voo: Voo; briefing: BriefingVoo; meteo: MeteorologiaAerodromo[] }
+  | { tipo: "checklist"; voo: Voo; checklist: ChecklistPreVooVoo }
+  | { tipo: "horarios"; voo: Voo; pernaId: string; jornadaId: string };
 
 const hhmm = (v?: string | null) =>
   v ? String(v).match(/(\d{2}:\d{2})/)?.[1] || "" : "";
 
-const today = () => {
-  const d = new Date();
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
-};
+function mapearVoo(f: FlightApi): Voo {
+  const statusNorm = String(f.status || "").toUpperCase();
+  const status =
+    statusNorm.includes("CONCLU") || statusNorm.includes("ENCERR")
+      ? "CONCLUIDO"
+      : statusNorm.includes("ROTA") || statusNorm.includes("VOO")
+        ? "EM_ANDAMENTO"
+        : statusNorm.includes("ATUAL")
+          ? "ATUAL"
+          : "PROGRAMADO";
 
-const formatDateFull = (v?: string) =>
-  v ? v.slice(0, 10).split("-").reverse().join("/") : "—";
+  const ano = Number(String(f.data_agendada || "").slice(0, 4)) || new Date().getFullYear();
+  const pernasBase = f.pernas?.length
+    ? f.pernas.map((p, idx) => ({
+        id: p.id || `${f.id}-perna-${idx + 1}`,
+        ordem: p.numero ?? idx + 1,
+        origemIcao: p.origem || f.origem || "—",
+        origemCidade: f.origem_cidade || "Origem",
+        destinoIcao: p.destino || f.destino || "—",
+        destinoCidade: f.destino_cidade || "Destino",
+        eobtUtc: hhmm(f.horario_previsto_agendamento) || "00:00",
+        duracaoEstimada: String(f.duracao || "—"),
+        distanciaNm: 0,
+        rotaSugeridaAisweb: "DCT",
+        passageiros: [],
+      }))
+    : [
+        {
+          id: `${f.id}-perna-1`,
+          ordem: 1,
+          origemIcao: f.origem || "—",
+          origemCidade: f.origem_cidade || "Origem",
+          destinoIcao: f.destino || "—",
+          destinoCidade: f.destino_cidade || "Destino",
+          eobtUtc: hhmm(f.horario_previsto_agendamento) || "00:00",
+          duracaoEstimada: String(f.duracao || "—"),
+          distanciaNm: 0,
+          rotaSugeridaAisweb: "DCT",
+          passageiros: [],
+        },
+      ];
 
-const formatDateEmphasis = (v?: string) => {
-  const [year, month, day] = String(v || "")
-    .slice(0, 10)
-    .split("-");
-  const monthLabel = MESES_CURTOS[Number(month) - 1];
-  return year && day && monthLabel
-    ? `${day} ${monthLabel.toUpperCase()} ${year}`
-    : "A definir";
-};
+  const tripulacao = [
+    f.piloto_nome ? { nome: f.piloto_nome, funcao: "PIC", codigoAnac: "ANAC" } : null,
+    f.copiloto_nome ? { nome: f.copiloto_nome, funcao: "SIC", codigoAnac: "ANAC" } : null,
+  ].filter((x): x is NonNullable<typeof x> => Boolean(x));
 
-const aircraftImageOf = (voo: Flight) => obterImagemAeronave(voo);
-
-const dateKey = (d: Date) =>
-  [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
-
-function DiaAgenda({
-  data,
-  selecionado,
-  temVoo,
-  onPress,
-}: {
-  data: string;
-  selecionado: boolean;
-  temVoo: boolean;
-  onPress: () => void;
-}) {
-  const escala = useSharedValue(selecionado ? 1.04 : 1);
-  const estiloAnimado = useAnimatedStyle(() => ({
-    transform: [{ scale: escala.value }],
-  }));
-  const dataLocal = new Date(`${data}T12:00:00`);
-  const dia = dataLocal
-    .toLocaleDateString("pt-BR", { weekday: "short" })
-    .replace(".", "")
-    .toUpperCase();
-
-  useEffect(() => {
-    escala.value = withSpring(selecionado ? 1.04 : 1, {
-      damping: 16,
-      stiffness: 220,
-    });
-  }, [escala, selecionado]);
-
-  return (
-    <Toque
-      accessibilityRole="button"
-      accessibilityLabel={dataLocal.toLocaleDateString("pt-BR", {
-        dateStyle: "full",
-      })}
-      accessibilityState={{ selected: selecionado }}
-      haptico="selecao"
-      onPress={onPress}
-      style={s.dayPillTouch}
-    >
-      <Animated.View
-        style={[s.dayPill, selecionado && s.dayPillSelected, estiloAnimado]}
-      >
-        <Text style={[s.dayNumber, selecionado && s.dayTextSelected]}>
-          {Number(data.slice(-2))}
-        </Text>
-        <Text style={[s.dayName, selecionado && s.dayTextSelected]}>{dia}</Text>
-        <View
-          style={[
-            s.dayDot,
-            temVoo && s.dayDotVisible,
-            selecionado && temVoo && s.dayDotSelected,
-          ]}
-        />
-      </Animated.View>
-    </Toque>
-  );
-}
-
-const normalizeStatus = (status?: string) =>
-  String(status || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toUpperCase()
-    .replace(/[\s-]+/g, "_");
-
-const isClosedStatus = (status?: string) =>
-  [
-    "ENCERRADO",
-    "ENCERRADA",
-    "CONCLUIDO",
-    "CONCLUIDA",
-    "FINALIZADO",
-    "FINALIZADA",
-    "CLOSED",
-  ].includes(normalizeStatus(status));
-
-const STATUS_APROVAR = new Set([
-  "PENDENTE",
-  "A_APROVAR",
-  "AGUARDANDO_APROVACAO",
-]);
-
-const STATUS_APROVADOS = new Set([
-  "APROVADA",
-  "APROVADO",
-  "CONFIRMADA",
-  "CONFIRMADO",
-]);
-
-function getStatusBadge(status?: string) {
-  const norm = normalizeStatus(status);
-  if (isClosedStatus(status)) {
-    return {
-      label: "Concluído",
-      bg: "rgba(125, 147, 176, 0.16)",
-      color: CORES.textoSecundario,
-    };
-  }
-  if (["EM_ROTA", "EM_VOO", "DECOLADO"].includes(norm)) {
-    return {
-      label: "Em voo",
-      bg: CORES.verdeSuave,
-      color: CORES.verde,
-    };
-  }
-  if (["EM_SOLO", "ACIONADO", "POUSADO"].includes(norm)) {
-    return {
-      label: norm === "ACIONADO" ? "Acionado" : "Em solo",
-      bg: CORES.verdeSuave,
-      color: CORES.verde,
-    };
-  }
-  if (STATUS_APROVAR.has(norm)) {
-    return {
-      label: "A aprovar",
-      bg: CORES.cianoSuave,
-      color: CORES.ciano,
-    };
-  }
-  if (STATUS_APROVADOS.has(norm)) {
-    return {
-      label: "Confirmado",
-      bg: CORES.verdeSuave,
-      color: CORES.verde,
-    };
-  }
   return {
-    label: status || "Agendado",
-    bg: "rgba(125, 147, 176, 0.16)",
-    color: CORES.textoSecundario,
+    id: f.id,
+    numeroVoo: f.numero_voo || "S/N",
+    ano,
+    status,
+    clienteCotista: f.cliente_razao_social || f.socio_nome || "Share Brasil",
+    jornadaInicioPrevisto: f.data_agendada?.slice(0, 10) || "A definir",
+    aeronave: {
+      matricula: f.matricula_registro || "—",
+      modelo: f.modelo || "Aeronave",
+    },
+    tripulacao,
+    pernas: pernasBase,
   };
 }
 
-function CardVooItem({ voo, onPress }: { voo: Flight; onPress: () => void }) {
-  return <CardAgendamento voo={voo} onPress={onPress} detalhado />;
-}
-
-function CardVooDetalhe({
-  voo,
-  imagemAeronave,
-}: {
-  voo: Flight;
-  imagemAeronave?: string | null;
-}) {
-  const badge = getStatusBadge(voo.status);
-  const hora = hhmm(voo.horario_previsto_agendamento);
-  const photo = imagemAeronave?.trim() || obterImagemAeronave(voo);
-
-  return (
-    <View style={s.detailFlightCard}>
-      <View style={s.detailCover}>
-        <FotoAeronave
-          uri={photo}
-          style={s.detailCoverImage}
-          accessibilityLabel={`Foto da aeronave ${voo.matricula_registro || ""}`}
-        />
-        <View style={s.detailCoverShade}>
-          <View style={s.detailCoverTop}>
-            <Text numberOfLines={1} style={s.detailCoverFlight}>
-              Voo {voo.numero_voo || "—"}
-            </Text>
-            <Text numberOfLines={1} style={s.detailCoverRegistration}>
-              {voo.matricula_registro || "—"}
-            </Text>
-          </View>
-          <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
-            <Text style={[s.statusBadgeText, { color: badge.color }]}>
-              {badge.label}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={s.detailRouteRow}>
-        <View style={s.detailAirport}>
-          <Text style={s.detailAirportCode}>{voo.origem || "—"}</Text>
-          <Text numberOfLines={1} style={s.detailAirportCity}>
-            {voo.origem_cidade || "Origem"}
-          </Text>
-        </View>
-
-        <View style={s.detailRouteCenter}>
-          <View style={s.routeLineWrap}>
-            <View style={s.routeDot} />
-            <View style={s.dashedLine} />
-            <View style={s.detailPlane}>
-              <Icon name="airplane" size={16} color={CORES.ciano} />
-            </View>
-            <View style={s.dashedLine} />
-            <View style={s.routeDot} />
-          </View>
-        </View>
-
-        <View style={[s.detailAirport, { alignItems: "flex-end" }]}>
-          <Text style={s.detailAirportCode}>{voo.destino || "—"}</Text>
-          <Text numberOfLines={1} style={s.detailAirportCity}>
-            {voo.destino_cidade || "Destino"}
-          </Text>
-        </View>
-      </View>
-
-      <View style={s.detailFlightMeta}>
-        <Text style={s.detailFlightTime}>
-          {hora ? `${hora} UTC` : "Horário não informado"}
-        </Text>
-        <Text style={s.detailFlightDate}>
-          {formatDateEmphasis(voo.data_agendada)}
-        </Text>
-      </View>
-    </View>
-  );
+function checklistInicial(): ChecklistPreVooVoo {
+  return {
+    somenteLeitura: false,
+    concluidoEm: null,
+    etapasConcluidas: [],
+    nivelOleo: "",
+    observacoesGerais: "",
+    itens: [
+      { id: "ext-1", etapaId: "despachante", rotulo: "Fuselagem, superfícies e calços", estado: "PENDENTE", observacao: "" },
+      { id: "ext-2", etapaId: "despachante", rotulo: "Nível de óleo e fluidos", estado: "PENDENTE", observacao: "", tipoOleo: true },
+      { id: "int-1", etapaId: "interno", rotulo: "Documentos a bordo e painel", estado: "PENDENTE", observacao: "" },
+      { id: "seg-1", etapaId: "seguranca", rotulo: "Equipamentos de emergência e briefing", estado: "PENDENTE", observacao: "" },
+    ],
+  };
 }
 
 export default function AgendaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { vooId } = useLocalSearchParams<{ vooId?: string }>();
-  const [filter, setFilter] = useState<
-    "todos" | "aprovar" | "aprovados" | "historico"
-  >("todos");
-  const [filterWidth, setFilterWidth] = useState(0);
-  const filterOffset = useSharedValue(0);
-  const filterIndicatorStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: filterOffset.value }],
-  }));
-  const [detailTab, setDetailTab] = useState<
-    "checklist" | "briefing" | "horarios"
-  >("checklist");
-  const [detailTabWidth, setDetailTabWidth] = useState(0);
-  const detailTabOffset = useSharedValue(0);
-  const detailTabIndicatorStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: detailTabOffset.value }],
-  }));
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [selectedDate, setSelectedDate] = useState<string | null>(() => today());
-  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(today().slice(0, 7));
-  const [flights, setFlights] = useState<Flight[]>([]);
-  const [selected, setSelected] = useState<Detail | null>(null);
-  const listedSelectedFlight = selected
-    ? flights.find((flight) => flight.id === selected.voo.id)
-    : undefined;
-  const imagemAeronave = obterImagemAeronave(listedSelectedFlight);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [openingBriefing, setOpeningBriefing] = useState(false);
-  const [error, setError] = useState("");
-  const [editing, setEditing] = useState<{
-    journeyId: string;
-    leg: Leg;
-  } | null>(null);
-  const [times, setTimes] = useState({
-    horario_ac: "",
-    horario_dep: "",
-    horario_pouso: "",
-    horario_corte: "",
-  });
 
+  const [voosRaw, setVoosRaw] = useState<FlightApi[]>([]);
+  const [atualizando, setAtualizando] = useState(false);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [pendentesSync, setPendentesSync] = useState(0);
+  const [jornadasPorVoo, setJornadasPorVoo] = useState<Record<string, DetailApi["jornadas"]>>({});
+  const [horariosPorPerna, setHorariosPorPerna] = useState<Record<string, HorariosRegistro>>({});
+  const [tela, setTela] = useState<TelaAtiva>({ tipo: "lista" });
   const loaded = useRef(false);
-  const load = useCallback(async () => {
-    if (!loaded.current) setLoading(true);
-    setError("");
+
+  const carregarVoos = useCallback(async () => {
+    if (loaded.current) setAtualizando(true);
     try {
-      const result = await apiFetch<{ voos: Flight[] }>("/api/colaborador/meus-voos");
-      setFlights(result.voos || []);
+      const res = await apiFetch<{ voos: FlightApi[] }>("/api/colaborador/meus-voos");
+      setVoosRaw(res.voos || []);
+      setOnline(true);
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Não foi possível consultar sua agenda.",
+      setOnline(false);
+      Alert.alert(
+        "Agenda",
+        e instanceof Error ? e.message : "Não foi possível consultar sua agenda.",
       );
     } finally {
       loaded.current = true;
-      setLoading(false);
+      setAtualizando(false);
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      void carregarVoos();
+    }, [carregarVoos]),
   );
 
-  const openFlight = async (id: string, refresh = false) => {
-    if (!refresh) setLoading(true);
-    if (!refresh) setDetailTab("checklist");
-    setError("");
+  const abrirDetalheApi = useCallback(async (id: string) => {
+    const detalhe = await apiFetch<DetailApi>(
+      `/api/colaborador/meus-voos/${encodeURIComponent(id)}`,
+    );
+    setJornadasPorVoo((prev) => ({ ...prev, [id]: detalhe.jornadas || [] }));
+
+    const novosHorarios: Record<string, HorariosRegistro> = {};
+    (detalhe.jornadas || []).forEach((j) => {
+      (j.pernas || []).forEach((p) => {
+        novosHorarios[p.id] = {
+          acionamentoUtc: hhmm(p.horario_ac),
+          decolagemUtc: hhmm(p.horario_dep),
+          pousoUtc: hhmm(p.horario_pouso),
+          corteUtc: hhmm(p.horario_corte),
+          statusSync: "SINCRONIZADO",
+        };
+      });
+    });
+    setHorariosPorPerna((prev) => ({ ...prev, ...novosHorarios }));
+    return detalhe;
+  }, []);
+
+  useEffect(() => {
+    if (!vooId) return;
+    void (async () => {
+      try {
+        const det = await abrirDetalheApi(vooId);
+        const voo = mapearVoo(det.voo);
+        const briefing: BriefingVoo = {
+          dataEmissao: det.voo.data_agendada?.slice(0, 10) || "—",
+          despachante: "Coordenação Share Brasil",
+          combustivelBlocoKg: "—",
+          combustivelViagemKg: "—",
+          combustivelAlternativaKg: "—",
+          combustivelReservaKg: "—",
+          combustivelExtraKg: "—",
+          ventoMedio: "—",
+          nivelInicial: "—",
+          raimStatus: "OK",
+          alternativaIcao: "—",
+          alternativaDistNm: 0,
+          alternativaTempo: "—",
+          alternativaCombKg: "—",
+          etowKg: 0,
+          maltowKg: 1,
+          itensMelRestricoes: [],
+          notamsResumo: [],
+          observacoesCoordenacao:
+            det.voo.mensagem || "Nenhuma observação operacional cadastrada.",
+        };
+        setTela({ tipo: "briefing", voo, briefing, meteo: [] });
+      } catch {
+        // Mantém a lista caso o detalhe não abra
+      }
+    })();
+  }, [abrirDetalheApi, vooId]);
+
+  const { ativos, concluidos } = useMemo(() => {
+    const mapeados = voosRaw.map(mapearVoo);
+    return {
+      ativos: mapeados.filter((v) => v.status !== "CONCLUIDO"),
+      concluidos: mapeados.filter((v) => v.status === "CONCLUIDO"),
+    };
+  }, [voosRaw]);
+
+  const uiState: ShareUiState = {
+    atualizando,
+    sincronizando,
+    online,
+    pendentesSync,
+    conflitosSync: 0,
+    notificacoesNaoLidas: 0,
+    voos: ativos,
+    voosConcluidos: concluidos,
+  };
+
+  const abrirBriefing = async (voo: Voo) => {
     try {
-      setSelected(
-        await apiFetch<Detail>(
-          `/api/colaborador/meus-voos/${encodeURIComponent(id)}`,
-        ),
-      );
+      const [det, prep] = await Promise.all([
+        abrirDetalheApi(voo.id),
+        apiFetch<{ versao: number }>(
+          `/api/interno/agendamento/${encodeURIComponent(voo.id)}/preparacao`,
+        ).catch(() => null),
+      ]);
+
+      const briefing: BriefingVoo = {
+        dataEmissao: det.voo.data_agendada?.slice(0, 10) || "—",
+        despachante: "Coordenação Share Brasil",
+        combustivelBlocoKg: "—",
+        combustivelViagemKg: "—",
+        combustivelAlternativaKg: "—",
+        combustivelReservaKg: "—",
+        combustivelExtraKg: "—",
+        ventoMedio: "—",
+        nivelInicial: "—",
+        raimStatus: "OK",
+        alternativaIcao: "—",
+        alternativaDistNm: 0,
+        alternativaTempo: "—",
+        alternativaCombKg: "—",
+        etowKg: 0,
+        maltowKg: 1,
+        itensMelRestricoes: [],
+        notamsResumo: [],
+        observacoesCoordenacao:
+          det.voo.mensagem || "Nenhuma observação operacional cadastrada.",
+      };
+
+      setTela({ tipo: "briefing", voo: mapearVoo(det.voo), briefing, meteo: [] });
+      if (prep?.versao) {
+        void abrirBriefingPdf(voo.id, prep.versao, voo.numeroVoo).catch(() => {});
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao consultar voo.");
-    } finally {
-      setLoading(false);
+      Alert.alert(
+        "Briefing",
+        e instanceof Error ? e.message : "Não foi possível abrir o briefing.",
+      );
     }
   };
 
-  useEffect(() => {
-    if (vooId) void openFlight(vooId);
-  }, [vooId]);
-
-  useEffect(() => {
-    if (!selected) return;
-    const currentImage = aircraftImageOf(selected.voo);
-    if (currentImage) return;
-
-    const listedFlight = flights.find(
-      (flight) => flight.id === selected.voo.id,
-    );
-    const listedImage = listedFlight && aircraftImageOf(listedFlight);
-    if (!listedImage) return;
-
-    setSelected((current) => {
-      if (!current || current.voo.id !== selected.voo.id) return current;
-      if (aircraftImageOf(current.voo)) return current;
-      return {
-        ...current,
-        voo: { ...current.voo, url_imagem: listedImage },
-      };
-    });
-  }, [flights, selected]);
-
-  const saveTimes = async () => {
-    if (!editing || saving) return;
-    const fields = Object.entries(times).filter(([, v]) => v.trim());
-    if (!fields.length || fields.some(([, v]) => !/^\d{2}:\d{2}$/.test(v)))
-      return Alert.alert("Horários", "Informe horários UTC no formato HH:MM.");
-    setSaving(true);
+  const abrirHorarios = async (voo: Voo) => {
     try {
-      const resultado = await apiFetch<{
-        diario_bordo?: {
-          status: string;
-          detalhe?: string;
-          lancamento_id?: string;
-        };
-      }>(
-        `/api/interno/jornadas/${encodeURIComponent(editing.journeyId)}/pernas/${encodeURIComponent(editing.leg.id)}`,
+      const det = await abrirDetalheApi(voo.id);
+      const jornada = det.jornadas?.[0];
+      const pernaId = jornada?.pernas?.[0]?.id || voo.pernas[0]?.id || "";
+      setTela({
+        tipo: "horarios",
+        voo: mapearVoo(det.voo),
+        pernaId,
+        jornadaId: jornada?.id || "",
+      });
+    } catch {
+      setTela({
+        tipo: "horarios",
+        voo,
+        pernaId: voo.pernas[0]?.id || "",
+        jornadaId: "",
+      });
+    }
+  };
+
+  const salvarHorarioApi = async (
+    vooIdAlvo: string,
+    jornadaId: string,
+    pernaId: string,
+    chave: string,
+    horaUtc: string,
+    horaLocal: string,
+  ) => {
+    const campoMap: Record<string, string> = {
+      acionamento: "horario_ac",
+      decolagem: "horario_dep",
+      pouso: "horario_pouso",
+      corte: "horario_corte",
+    };
+    const campo = campoMap[chave];
+    const hhmmUtc = horaUtc.replace(/[zZ]$/, "");
+
+    setHorariosPorPerna((prev) => {
+      const atual = prev[pernaId] ?? {};
+      const patch: HorariosRegistro =
+        chave === "inicio"
+          ? { inicioVooUtc: horaUtc, inicioVooLocal: horaLocal }
+          : chave === "acionamento"
+            ? { acionamentoUtc: horaUtc, acionamentoLocal: horaLocal }
+            : chave === "decolagem"
+              ? { decolagemUtc: horaUtc, decolagemLocal: horaLocal }
+              : chave === "pouso"
+                ? { pousoUtc: horaUtc, pousoLocal: horaLocal }
+                : { corteUtc: horaUtc, corteLocal: horaLocal };
+      return { ...prev, [pernaId]: { ...atual, ...patch, statusSync: "PENDENTE" } };
+    });
+
+    if (!jornadaId || !pernaId || !campo || !/^\d{2}:\d{2}$/.test(hhmmUtc)) {
+      setPendentesSync((n) => n + 1);
+      return;
+    }
+
+    try {
+      await apiFetch(
+        `/api/interno/jornadas/${encodeURIComponent(jornadaId)}/pernas/${encodeURIComponent(pernaId)}`,
         {
           method: "PATCH",
-          body: JSON.stringify(Object.fromEntries(fields)),
+          body: JSON.stringify({ [campo]: hhmmUtc }),
         },
       );
-      const id = selected?.voo.id;
-      if (id)
-        setSelected(
-          await apiFetch<Detail>(
-            `/api/colaborador/meus-voos/${encodeURIComponent(id)}`,
-          ),
-        );
-      setEditing(null);
-      const diario = resultado.diario_bordo;
-      const sincronizado =
-        diario?.status === "rascunho" || diario?.status === "assinado";
-      Alert.alert(
-        sincronizado ? "Horários e Diário atualizados" : "Horários salvos",
-        sincronizado
-          ? "Os horários foram gravados no Worker e vinculados ao Diário de Bordo da aeronave. O lançamento permanece em rascunho até a assinatura do CMTE."
-          : `Horários gravados. ${diario?.detalhe || "O Diário será criado após registrar o AC."}`,
-        sincronizado && id
-          ? [
-              { text: "Continuar na Agenda" },
-              {
-                text: "Abrir Diário",
-                onPress: () =>
-                  router.push({
-                    pathname: "/diario-bordo",
-                    params: { vooId: id },
-                  }),
-              },
-            ]
-          : [{ text: "OK" }],
-      );
-    } catch (e) {
-      Alert.alert(
-        "Não foi possível salvar",
-        e instanceof Error ? e.message : "Verifique sua conexão e permissões.",
-      );
-    } finally {
-      setSaving(false);
+      setHorariosPorPerna((prev) => ({
+        ...prev,
+        [pernaId]: { ...(prev[pernaId] ?? {}), statusSync: "SINCRONIZADO" },
+      }));
+      void abrirDetalheApi(vooIdAlvo).catch(() => {});
+    } catch {
+      setPendentesSync((n) => n + 1);
     }
   };
-
-  const openBriefing = async (voo: Flight) => {
-    if (openingBriefing) return;
-    setOpeningBriefing(true);
-    try {
-      const snapshot = await apiFetch<{ versao: number }>(
-        `/api/interno/agendamento/${encodeURIComponent(voo.id)}/preparacao`,
-      );
-      await abrirBriefingPdf(voo.id, snapshot.versao, voo.numero_voo || "");
-    } catch (err) {
-      Alert.alert(
-        "Briefing indisponível",
-        err instanceof Error ? err.message : "Não foi possível abrir o PDF.",
-      );
-    } finally {
-      setOpeningBriefing(false);
-    }
-  };
-
-  const action = (label: string, icon: Icone, onPress: () => void) => (
-    <Toque accessibilityRole="button" onPress={onPress} style={s.action}>
-      <Icon name={icon} size={19} color={CORES.ciano} />
-      <Text style={s.actionText}>{label}</Text>
-      <Icon name="chevron-right" size={16} color={CORES.muted} />
-    </Toque>
-  );
-
-  const [checklistDirty, setChecklistDirty] = useState(false);
-
-  const detail = selected;
-
-  const visible = flights
-    .filter((f) => {
-      const flightDate = String(f.data_agendada || "").slice(0, 10);
-      const status = normalizeStatus(f.status);
-      if (selectedDate && flightDate !== selectedDate) return false;
-      if (filter === "aprovar") return STATUS_APROVAR.has(status);
-      if (filter === "aprovados") return STATUS_APROVADOS.has(status);
-      if (filter === "historico")
-        return Boolean(flightDate) && flightDate < today();
-      return selectedDate
-        ? true
-        : !vooEncerrado(f) && !solicitacaoConcluida(f);
-    })
-    .filter((f) => {
-      if (!searchText.trim()) return true;
-      const query = searchText.trim().toLowerCase();
-      return [
-        f.numero_voo,
-        f.origem,
-        f.destino,
-        f.origem_cidade,
-        f.destino_cidade,
-        f.matricula_registro,
-        f.modelo,
-      ]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query));
-    })
-    .sort((a, b) =>
-      filter === "historico"
-        ? String(b.data_agendada).localeCompare(String(a.data_agendada))
-        : String(a.data_agendada).localeCompare(String(b.data_agendada)),
-    );
-
-  const upcomingFlights = selecionarAgendamentos(flights, today());
-  const nextFlight = upcomingFlights.find(
-    (flight) =>
-      !vooEncerrado(flight) && !solicitacaoConcluida(flight),
-  );
-  const recentFlights = ultimasSolicitacoesConcluidas(flights);
-  const defaultView = filter === "todos" && !searchText.trim();
-  const hasScheduledOnDate = visible.some(
-    (flight) =>
-      !vooEncerrado(flight) && !solicitacaoConcluida(flight),
-  );
-  const showRecent = defaultView && !!selectedDate && !hasScheduledOnDate;
-  const nextFlightForSelection =
-    defaultView &&
-    nextFlight &&
-    (!selectedDate ||
-      String(nextFlight.data_agendada || "").slice(0, 10) === selectedDate)
-      ? nextFlight
-      : undefined;
-  const listedFlights = showRecent
-    ? recentFlights
-    : visible.filter(
-        (flight) => !(defaultView && flight.id === nextFlightForSelection?.id),
-      );
-
-  const monthDate = new Date(`${calendarMonth}-01T12:00:00`);
-  const monthDayCount = new Date(
-    monthDate.getFullYear(),
-    monthDate.getMonth() + 1,
-    0,
-  ).getDate();
-  const monthOffset = (monthDate.getDay() + 6) % 7;
-  const monthCells: (string | null)[] = [
-    ...Array.from({ length: monthOffset }, () => null),
-    ...Array.from({ length: monthDayCount }, (_, i) =>
-      dateKey(
-        new Date(monthDate.getFullYear(), monthDate.getMonth(), i + 1, 12),
-      ),
-    ),
-  ];
-
-  const dateAnchor = new Date(`${selectedDate || today()}T12:00:00`);
-  const calendarDays = Array.from({ length: 5 }, (_, index) =>
-    dateKey(
-      new Date(
-        dateAnchor.getFullYear(),
-        dateAnchor.getMonth(),
-        dateAnchor.getDate() + index - 2,
-        12,
-      ),
-    ),
-  );
-
-  const filterIndex = FILTERS.findIndex(([id]) => id === filter);
-  const filterSegmentWidth = Math.max(0, (filterWidth - 10) / FILTERS.length);
-
-  const detailTabOptions = [
-    ["checklist", "Checklist"],
-    ["briefing", "Briefing"],
-    ["horarios", "Horários"],
-  ] as const;
-  const detailTabIndex = detailTabOptions.findIndex(([id]) => id === detailTab);
-  const detailTabSegmentWidth = Math.max(0, (detailTabWidth - 10) / 3);
-
-  useEffect(() => {
-    if (filterSegmentWidth > 0)
-      filterOffset.value = withSpring(filterIndex * filterSegmentWidth, {
-        damping: 18,
-        stiffness: 220,
-      });
-  }, [filterIndex, filterOffset, filterSegmentWidth]);
-
-  useEffect(() => {
-    if (detailTabSegmentWidth > 0)
-      detailTabOffset.value = withSpring(
-        detailTabIndex * detailTabSegmentWidth,
-        { damping: 18, stiffness: 220 },
-      );
-  }, [detailTabIndex, detailTabOffset, detailTabSegmentWidth]);
 
   return (
-    <SafeAreaView edges={["top"]} style={s.root}>
-      {detail ? (
-        <Cabecalho
-          titulo="Detalhes do voo"
-          apoio="MEUS VOOS"
-          voltar={() => {
-            if (checklistDirty) Alert.alert("Alterações não salvas", "Sair sem salvar o checklist?", [{ text: "Continuar editando", style: "cancel" }, { text: "Sair", style: "destructive", onPress: () => { setChecklistDirty(false); setSelected(null); } }]);
-            else setSelected(null);
-          }}
-          acao={() => void openFlight(detail.voo.id, true)}
-        />
-      ) : (
-        <ImageBackground
-          source={require("../../assets/images/ceu-asa.jpg")}
-          resizeMode="cover"
-          imageStyle={s.heroImage}
-          style={s.heroHeader}
-        >
-          <View style={s.heroShade}>
-            <View style={s.header}>
-              <View>
-                <Text style={s.headerEyebrow}>MEUS VOOS</Text>
-                <Text style={s.headerTitle}>AGENDA DE VOOS</Text>
-              </View>
-              <View style={s.headerActions}>
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel="Criar agendamento"
-                  onPress={() => router.push("/criar-agendamento")}
-                  style={s.circleBtn}
-                >
-                  <Icon name="plus" size={20} color="#FFFFFF" />
-                </Toque>
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel="Buscar voos"
-                  onPress={() => setSearchOpen((open) => !open)}
-                  style={[
-                    s.circleBtn,
-                    searchOpen && { borderColor: CORES.ciano },
-                  ]}
-                >
-                  <Icon
-                    name="search"
-                    size={19}
-                    color={searchOpen ? CORES.ciano : "#FFFFFF"}
-                  />
-                </Toque>
-              </View>
-            </View>
-          </View>
-        </ImageBackground>
-      )}
-
-      {error ? (
-        <Toque onPress={() => void load()} style={s.error}>
-          <Text style={{ color: "#ffb6b6", fontSize: 13 }}>
-            {error} · Toque para tentar novamente
-          </Text>
-        </Toque>
-      ) : null}
-
-      {loading ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={CORES.ciano} />
-      ) : (
-        <ScrollView
-          contentContainerStyle={[
-            s.pageContent,
-            editing && { paddingBottom: 280 },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          {!detail ? (
-            <>
-              {searchOpen && (
-                <TextInput
-                  value={searchText}
-                  onChangeText={setSearchText}
-                  placeholder="Buscar voo, aeroporto ou aeronave"
-                  placeholderTextColor={CORES.muted}
-                  style={s.search}
-                  autoFocus
-                />
-              )}
-
-              {/* Seletor de Data */}
-              <View style={s.datePickerCard}>
-                <View style={s.monthNavigation}>
-                  <Toque
-                    accessibilityRole="button"
-                    accessibilityLabel="Abrir calendário mensal"
-                    onPress={() => {
-                      setCalendarMonth((selectedDate || today()).slice(0, 7));
-                      setMonthPickerOpen(true);
-                    }}
-                    style={s.monthHeading}
-                  >
-                    <Text style={s.monthTitle}>
-                      {dateAnchor.toLocaleDateString("pt-BR", {
-                        month: "long",
-                        year: "numeric",
-                      })}
-                    </Text>
-                    <Icon name="chevron-down" size={14} color="#FFFFFF" />
-                  </Toque>
-                </View>
-
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={s.dayPills}
-                >
-                  {calendarDays.map((date) => (
-                    <DiaAgenda
-                      key={date}
-                      data={date}
-                      selecionado={selectedDate === date}
-                      temVoo={flights.some(
-                        (flight) => flight.data_agendada?.slice(0, 10) === date,
-                      )}
-                      onPress={() => {
-                        setSelectedDate(date);
-                        setCalendarMonth(date.slice(0, 7));
-                      }}
-                    />
-                  ))}
-                </ScrollView>
-
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    selectedDate
-                      ? "Mostrar voos de todas as datas"
-                      : "Selecionar uma data"
-                  }
-                  onPress={() => {
-                    if (selectedDate) setSelectedDate(null);
-                    else {
-                      setCalendarMonth(today().slice(0, 7));
-                      setMonthPickerOpen(true);
-                    }
-                  }}
-                  style={s.showAllDates}
-                >
-                  <Text style={s.showAllDatesText}>
-                    {selectedDate ? "Ver todos os voos" : "Escolher uma data"}
-                  </Text>
-                </Toque>
-              </View>
-
-              {nextFlightForSelection && (
-                <CardAgendamento
-                  voo={nextFlightForSelection}
-                  onPress={() => void openFlight(nextFlightForSelection.id)}
-                  detalhado
-                />
-              )}
-
-              {/* Voos Programados */}
-              <View style={s.scheduleHeading}>
-                <View style={s.scheduleDot} />
-                <Text style={s.scheduleTitle}>
-                  {showRecent
-                    ? "ÚLTIMAS SOLICITAÇÕES CONCLUÍDAS"
-                    : "VOOS DA AGENDA"}
-                </Text>
-                <View style={s.scheduleDot} />
-              </View>
-              <Text style={s.scheduleDate}>
-                {showRecent
-                  ? "As 3 mais recentes · todos os meses"
-                  : selectedDate
-                    ? formatDateFull(selectedDate)
-                    : "Todas as datas"}
-              </Text>
-
-              {(!showRecent || searchOpen) && <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={s.filterScroll}
-                contentContainerStyle={s.filterBar}
-                onLayout={(event) =>
-                  setFilterWidth(event.nativeEvent.layout.width)
-                }
-              >
-                <View style={s.filterTrack}>
-                  {filterSegmentWidth > 0 && (
-                    <Animated.View
-                      pointerEvents="none"
-                      style={[
-                        s.filterIndicator,
-                        { width: filterSegmentWidth },
-                        filterIndicatorStyle,
-                      ]}
-                    />
-                  )}
-                  {FILTERS.map(([id, label]) => {
-                    const active = filter === id;
-                    return (
-                      <Toque
-                        key={id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        haptico="selecao"
-                        onPress={() => {
-                          setFilter(id);
-                          setSelectedDate(null);
-                        }}
-                        style={s.filterSegment}
-                      >
-                        <Text
-                          style={[
-                            s.filterSegmentText,
-                            active && s.filterSegmentTextActive,
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </Toque>
-                    );
-                  })}
-                </View>
-              </ScrollView>}
-
-              {listedFlights.length ? (
-                <Animated.View
-                  key={`${filter}-${selectedDate || "all"}`}
-                  entering={FadeInDown.duration(240)}
-                >
-                  {listedFlights.map((f) => (
-                    <CardVooItem
-                      key={f.id}
-                      voo={f}
-                      onPress={() => void openFlight(f.id)}
-                    />
-                  ))}
-                </Animated.View>
-              ) : (
-                <Vazio
-                  icone="calendar"
-                  titulo={showRecent ? "Nenhuma solicitação concluída ainda" : "Nenhum outro voo nesta data"}
-                  texto={showRecent ? "As três solicitações mais recentes aparecerão aqui após a conclusão dos voos." : "Altere a data ou use a busca para localizar outro voo."}
-                />
-              )}
-            </>
-          ) : (
-            <>
-              <View style={{ marginBottom: 14 }}>
-                <CardVooDetalhe
-                  voo={detail.voo}
-                  imagemAeronave={
-                    obterImagemAeronave(detail.voo) || imagemAeronave
-                  }
-                />
-              </View>
-
-              {action("Acompanhar voo", "map", () =>
-                router.push({
-                  pathname: "/acompanhar-voo",
-                  params: { vooId: detail.voo.id },
-                }),
-              )}
-
-              <View
-                onLayout={(event) =>
-                  setDetailTabWidth(event.nativeEvent.layout.width)
-                }
-                style={s.detailTabTrack}
-              >
-                {detailTabSegmentWidth > 0 && (
-                  <Animated.View
-                    pointerEvents="none"
-                    style={[
-                      s.filterIndicator,
-                      { width: detailTabSegmentWidth },
-                      detailTabIndicatorStyle,
-                    ]}
-                  />
-                )}
-                {detailTabOptions.map(([id, label]) => {
-                  const active = detailTab === id;
-                  return (
-                    <Toque
-                      key={id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      haptico="selecao"
-                      onPress={() => setDetailTab(id)}
-                      style={s.filterSegment}
-                    >
-                      <Text
-                        style={[
-                          s.filterSegmentText,
-                          active && s.filterSegmentTextActive,
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </Toque>
-                  );
-                })}
-              </View>
-
-              <View style={detailTab === "checklist" ? undefined : { display: "none" }}>
-                <PreparacaoChecklist key={detail.voo.id} id={detail.voo.id} inline onDirtyChange={setChecklistDirty} />
-              </View>
-              <Animated.View
-                key={detailTab}
-                entering={FadeInDown.duration(240)}
-                style={s.detailTabContent}
-              >
-                {detailTab === "briefing" && (
-                  <>
-                    <Text style={s.section}>BRIEFING E TRIPULAÇÃO</Text>
-                    <View style={s.panel}>
-                      <Text style={s.rowTitle}>Informações do briefing</Text>
-                      <Text style={[s.secondary, { marginTop: 4 }]}>
-                        {detail.voo.mensagem ||
-                          "Nenhuma observação operacional cadastrada."}
-                      </Text>
-                      <Text style={[s.secondary, { marginTop: 4 }]}>
-                        Piloto: {detail.voo.piloto_nome || "—"} · Copiloto:{" "}
-                        {detail.voo.copiloto_nome || "—"}
-                      </Text>
-                    </View>
-                    {action(
-                      openingBriefing
-                        ? "Abrindo briefing PDF…"
-                        : "Abrir briefing em PDF",
-                      "file-text",
-                      () => void openBriefing(detail.voo),
-                    )}
-
-                    <Text style={s.section}>HOSPEDAGEM DA TRIPULAÇÃO</Text>
-                    {detail.hospedagens.length ? (
-                      detail.hospedagens.map((h, i) => (
-                        <View key={i} style={s.panel}>
-                          {Object.entries(h)
-                            .filter(
-                              ([, value]) =>
-                                value != null && typeof value !== "object",
-                            )
-                            .map(([key, value]) => (
-                              <Text key={key} style={s.secondary}>
-                                {key.replace(/_/g, " ")}: {String(value)}
-                              </Text>
-                            ))}
-                        </View>
-                      ))
-                    ) : (
-                      <View style={s.panel}>
-                        <Text style={s.secondary}>
-                          Nenhuma hospedagem vinculada a este voo.
-                        </Text>
-                      </View>
-                    )}
-
-                    <Toque
-                      accessibilityRole="button"
-                      accessibilityLabel="Criar nova perna nesta solicitação"
-                      onPress={() => {
-                        const jornada = detail.jornadas[0];
-                        const ultimaPerna =
-                          jornada?.pernas?.[jornada.pernas.length - 1];
-                        router.push({
-                          pathname: "/criar-agendamento",
-                          params: {
-                            vooId: detail.voo.id,
-                            solicitacaoId:
-                              detail.voo.solicitacao_id || detail.voo.id,
-                            jornadaId: jornada?.id || "",
-                            aeronaveId: detail.voo.aeronave_id || "",
-                            clienteId: detail.voo.cliente_id || "",
-                            socioId: detail.voo.socio_id || "",
-                            origem:
-                              ultimaPerna?.destino || detail.voo.destino || "",
-                            destino: "",
-                            data:
-                              detail.voo.data_agendada?.slice(0, 10) || today(),
-                          },
-                        });
-                      }}
-                      style={[
-                        s.action,
-                        {
-                          backgroundColor: CORES.destaque,
-                          borderColor: CORES.destaque,
-                        },
-                      ]}
-                    >
-                      <Icon name="plus-circle" size={18} color="#fff" />
-                      <Text style={[s.actionText, { color: "#FFFFFF" }]}>
-                        Nova perna nesta solicitação
-                      </Text>
-                    </Toque>
-                  </>
-                )}
-
-                {detailTab === "horarios" && (
-                  <>
-                    <Text style={s.section}>DIÁRIO DE BORDO</Text>
-                    {action("Completar e assinar diário", "book-open", () =>
-                      router.push({
-                        pathname: "/diario-bordo",
-                        params: { vooId: detail.voo.id },
-                      }),
-                    )}
-
-                    <Text style={s.section}>HORÁRIOS · UTC</Text>
-                    {detail.jornadas.length ? (
-                      detail.jornadas.map((j) => (
-                        <View key={j.id} style={s.panel}>
-                          <Text style={s.rowTitle}>Jornada · {j.status}</Text>
-                          {(j.pernas || []).map((leg) => (
-                            <View key={leg.id} style={s.leg}>
-                              <Text style={s.rowTitle}>
-                                Perna {leg.numero} · {leg.origem} →{" "}
-                                {leg.destino}
-                              </Text>
-                              <Text style={s.secondary}>
-                                AC {hhmm(leg.horario_ac) || "—"} · DEP{" "}
-                                {hhmm(leg.horario_dep) || "—"} · POU{" "}
-                                {hhmm(leg.horario_pouso) || "—"} · COR{" "}
-                                {hhmm(leg.horario_corte) || "—"}
-                              </Text>
-                              <Text
-                                style={[
-                                  s.secondary,
-                                  {
-                                    color:
-                                      leg.diario_confirmado ||
-                                      leg.diario_assinado_pic
-                                        ? CORES.verde
-                                        : CORES.ciano,
-                                  },
-                                ]}
-                              >
-                                {leg.diario_confirmado ||
-                                leg.diario_assinado_pic
-                                  ? "DIÁRIO ASSINADO"
-                                  : leg.lancamento_diario_id
-                                    ? "DIÁRIO EM RASCUNHO"
-                                    : "DIÁRIO AGUARDANDO SINCRONIZAÇÃO"}
-                              </Text>
-                              {!leg.diario_confirmado &&
-                              !leg.diario_assinado_pic &&
-                              !leg.diario_fechado ? (
-                                <Toque
-                                  onPress={() => {
-                                    setEditing({ journeyId: j.id, leg });
-                                    setTimes({
-                                      horario_ac: hhmm(leg.horario_ac),
-                                      horario_dep: hhmm(leg.horario_dep),
-                                      horario_pouso: hhmm(leg.horario_pouso),
-                                      horario_corte: hhmm(leg.horario_corte),
-                                    });
-                                  }}
-                                >
-                                  <Text style={s.link}>
-                                    Registrar / corrigir horários
-                                  </Text>
-                                </Toque>
-                              ) : null}
-                            </View>
-                          ))}
-                        </View>
-                      ))
-                    ) : (
-                      <View style={s.panel}>
-                        <Text style={s.secondary}>
-                          Nenhuma jornada registrada para este voo.
-                        </Text>
-                      </View>
-                    )}
-                  </>
-                )}
-              </Animated.View>
-            </>
-          )}
-        </ScrollView>
-      )}
+    <View style={s.root}>
+      <VoosHomeScreen
+        state={uiState}
+        aoAtualizar={() => void carregarVoos()}
+        aoSincronizar={() => {
+          setSincronizando(true);
+          void carregarVoos().finally(() => {
+            setSincronizando(false);
+            setPendentesSync(0);
+          });
+        }}
+        aoAbrirNotificacoes={() => router.push("/notificacoes" as never)}
+        aoAbrirVoo={(voo) => void abrirBriefing(voo)}
+        aoIniciarHorarios={(voo) => void abrirHorarios(voo)}
+        aoAbrirChecklist={(voo) =>
+          setTela({ tipo: "checklist", voo, checklist: checklistInicial() })
+        }
+        aoAbrirBriefing={(voo) => void abrirBriefing(voo)}
+        aoAbrirPlnDoVoo={(voo) =>
+          router.push({ pathname: "/plano-voo", params: { vooId: voo.id } } as never)
+        }
+      />
 
       <Modal
-        transparent
-        animationType="fade"
-        visible={monthPickerOpen}
-        onRequestClose={() => setMonthPickerOpen(false)}
+        visible={tela.tipo !== "lista"}
+        animationType="slide"
+        onRequestClose={() => setTela({ tipo: "lista" })}
       >
-        <View style={s.modalBackdrop}>
-          <View style={s.monthSheet}>
-            <View style={s.between}>
-              <Text style={s.monthSheetTitle}>Escolher data</Text>
-              <Toque
-                accessibilityRole="button"
-                accessibilityLabel="Fechar calendário mensal"
-                onPress={() => setMonthPickerOpen(false)}
-                hitSlop={10}
-              >
-                <Icon name="x" size={22} color="#fff" />
-              </Toque>
-            </View>
-            <View style={[s.between, { marginTop: 18 }]}>
-              <Toque
-                accessibilityLabel="Mês anterior"
-                onPress={() => {
-                  const prev = new Date(
-                    monthDate.getFullYear(),
-                    monthDate.getMonth() - 1,
-                    1,
-                    12,
-                  );
-                  setCalendarMonth(dateKey(prev).slice(0, 7));
-                }}
-                style={s.calendarArrow}
-              >
-                <Icon name="chevron-left" color={CORES.ciano} size={18} />
-              </Toque>
-              <Text style={s.rowTitle}>
-                {monthDate.toLocaleDateString("pt-BR", {
-                  month: "long",
-                  year: "numeric",
-                })}
-              </Text>
-              <Toque
-                accessibilityLabel="Próximo mês"
-                onPress={() => {
-                  const next = new Date(
-                    monthDate.getFullYear(),
-                    monthDate.getMonth() + 1,
-                    1,
-                    12,
-                  );
-                  setCalendarMonth(dateKey(next).slice(0, 7));
-                }}
-                style={s.calendarArrow}
-              >
-                <Icon name="chevron-right" color={CORES.ciano} size={18} />
-              </Toque>
-            </View>
-            <View style={s.monthGrid}>
-              {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(
-                (weekday) => (
-                  <Text key={weekday} style={s.weekdayLabel}>
-                    {weekday}
-                  </Text>
-                ),
-              )}
-              {monthCells.map((d, index) => {
-                if (!d)
-                  return <View key={`blank-${index}`} style={s.monthCell} />;
-                const isSelected = selectedDate === d;
-                const hasFlight = flights.some(
-                  (f) => f.data_agendada?.slice(0, 10) === d,
+        <View style={[s.modalRoot, { paddingBottom: insets.bottom }]}>
+          {tela.tipo === "briefing" ? (
+            <BriefingVooScreen
+              voo={tela.voo}
+              briefing={tela.briefing}
+              meteorologia={tela.meteo}
+              aoVoltar={() => setTela({ tipo: "lista" })}
+            />
+          ) : null}
+
+          {tela.tipo === "checklist" ? (
+            <ChecklistPreVooScreen
+              voo={tela.voo}
+              checklist={tela.checklist}
+              aoVoltar={() => setTela({ tipo: "lista" })}
+              aoAtualizarItem={(itemId, estado: EstadoItemChecklist, observacao) =>
+                setTela((prev) =>
+                  prev.tipo === "checklist"
+                    ? {
+                        ...prev,
+                        checklist: {
+                          ...prev.checklist,
+                          itens: prev.checklist.itens.map((it) =>
+                            it.id === itemId ? { ...it, estado, observacao } : it,
+                          ),
+                        },
+                      }
+                    : prev,
+                )
+              }
+              aoAtualizarNivelOleo={(nivelOleo) =>
+                setTela((prev) =>
+                  prev.tipo === "checklist"
+                    ? { ...prev, checklist: { ...prev.checklist, nivelOleo } }
+                    : prev,
+                )
+              }
+              aoAtualizarObsGeral={(observacoesGerais) =>
+                setTela((prev) =>
+                  prev.tipo === "checklist"
+                    ? { ...prev, checklist: { ...prev.checklist, observacoesGerais } }
+                    : prev,
+                )
+              }
+              aoMarcarTudoEtapa={(etapaId) =>
+                setTela((prev) =>
+                  prev.tipo === "checklist"
+                    ? {
+                        ...prev,
+                        checklist: {
+                          ...prev.checklist,
+                          itens: prev.checklist.itens.map((it) =>
+                            it.etapaId === etapaId
+                              ? { ...it, estado: "CONCLUIDO" }
+                              : it,
+                          ),
+                        },
+                      }
+                    : prev,
+                )
+              }
+              aoConcluirEtapa={(etapaId) =>
+                setTela((prev) =>
+                  prev.tipo === "checklist"
+                    ? {
+                        ...prev,
+                        checklist: {
+                          ...prev.checklist,
+                          etapasConcluidas: Array.from(
+                            new Set([...prev.checklist.etapasConcluidas, etapaId]),
+                          ),
+                        },
+                      }
+                    : prev,
+                )
+              }
+              aoConcluirChecklist={() => {
+                setTela((prev) =>
+                  prev.tipo === "checklist"
+                    ? {
+                        ...prev,
+                        checklist: {
+                          ...prev.checklist,
+                          somenteLeitura: true,
+                          concluidoEm: new Date().toISOString().slice(0, 16),
+                        },
+                      }
+                    : prev,
                 );
-                return (
-                  <Toque
-                    key={d}
-                    accessibilityRole="button"
-                    accessibilityLabel={new Date(
-                      d + "T12:00:00",
-                    ).toLocaleDateString("pt-BR", { dateStyle: "full" })}
-                    accessibilityState={{ selected: isSelected }}
-                    onPress={() => {
-                      setSelectedDate(d);
-                      setCalendarMonth(d.slice(0, 7));
-                      setMonthPickerOpen(false);
-                    }}
-                    style={[s.monthCell, isSelected && s.selectedDay]}
-                  >
-                    <Text
-                      style={[
-                        s.monthCellText,
-                        isSelected && { color: CORES.cianoEscuro },
-                      ]}
-                    >
-                      {Number(d.slice(-2))}
-                    </Text>
-                    {hasFlight ? (
-                      <View
-                        style={[
-                          s.monthCellDot,
-                          isSelected && { backgroundColor: CORES.cianoEscuro },
-                        ]}
-                      />
-                    ) : null}
-                  </Toque>
+                Alert.alert("Checklist", "Checklist pré-voo concluído.");
+              }}
+              aoReportarOcorrencia={() =>
+                router.push({
+                  pathname: "/diario-bordo",
+                  params: { vooId: tela.voo.id },
+                } as never)
+              }
+            />
+          ) : null}
+
+          {tela.tipo === "horarios" ? (
+            <HorariosVooScreen
+              voo={tela.voo}
+              pernaId={tela.pernaId}
+              registro={horariosPorPerna[tela.pernaId]}
+              aoVoltar={() => setTela({ tipo: "lista" })}
+              aoAjustarManual={(chave, horaUtc, horaLocal) => {
+                void salvarHorarioApi(
+                  tela.voo.id,
+                  tela.jornadaId,
+                  tela.pernaId,
+                  chave,
+                  horaUtc,
+                  horaLocal,
                 );
-              })}
-            </View>
-            {selectedDate ? (
-              <Toque
-                accessibilityRole="button"
-                onPress={() => {
-                  setSelectedDate(null);
-                  setMonthPickerOpen(false);
-                }}
-                style={s.clearMonthDate}
-              >
-                <Text style={s.clearDateText}>
-                  Remover filtro de data · ver todos os voos
-                </Text>
-              </Toque>
-            ) : null}
-          </View>
+              }}
+            />
+          ) : null}
         </View>
       </Modal>
-
-      {editing && (
-        <View style={[s.editor, { bottom: insets.bottom + 12 }]}>
-          <View style={s.between}>
-            <Text style={s.rowTitle}>
-              Horários da perna {editing.leg.numero} · UTC
-            </Text>
-            <Toque onPress={() => setEditing(null)}>
-              <Icon name="x" size={23} color="#fff" />
-            </Toque>
-          </View>
-          <View style={s.timeGrid}>
-            {(
-              [
-                "horario_ac",
-                "horario_dep",
-                "horario_pouso",
-                "horario_corte",
-              ] as const
-            ).map((key, i) => (
-              <View key={key} style={{ width: "47%" }}>
-                <Text style={s.secondary}>
-                  {["AC", "DEP", "POU", "COR"][i]}
-                </Text>
-                <TextInput
-                  style={s.input}
-                  placeholder="HH:MM"
-                  placeholderTextColor={CORES.muted}
-                  keyboardType="numbers-and-punctuation"
-                  value={times[key]}
-                  onChangeText={(v) => setTimes((p) => ({ ...p, [key]: v }))}
-                />
-              </View>
-            ))}
-          </View>
-          <Toque
-            disabled={saving}
-            onPress={() => void saveTimes()}
-            style={s.primary}
-          >
-            <Text style={s.primaryText}>
-              {saving ? "Salvando…" : "Salvar horários"}
-            </Text>
-          </Toque>
-        </View>
-      )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: CORES.fundo,
-  },
-  heroHeader: {
-    minHeight: 122,
-    backgroundColor: "#08203E",
-  },
-  heroImage: {
-    opacity: 0.55,
-  },
-  heroShade: {
-    flex: 1,
-    minHeight: 122,
-    backgroundColor: "rgba(5, 20, 40, 0.68)",
-    justifyContent: "flex-end",
-    borderBottomWidth: 1,
-    borderBottomColor: CORES.cardBorda,
-  },
-  header: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  headerEyebrow: {
-    color: CORES.ciano,
-    fontSize: 10,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 1.5,
-  },
-  headerTitle: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontFamily: "Inter_700Bold",
-    marginTop: 2,
-  },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  circleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pageContent: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 120,
-  },
-  search: {
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    color: "#FFFFFF",
-    paddingHorizontal: 14,
-    marginBottom: 14,
-  },
-  summaryCard: {
-    backgroundColor: CORES.cardDestaque,
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 16,
-    borderWidth: 1,
-    borderColor: CORES.cardDestaqueBorda,
-  },
-  summaryIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: "rgba(22, 142, 255, 0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 255, 0.28)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
-  },
-  summaryTitle: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 19,
-  },
-  summarySubtitle: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_500Medium",
-    fontSize: 12,
-    marginTop: 3,
-  },
-  summaryRoute: {
-    minHeight: 62,
-    marginTop: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  summaryAirport: {
-    flex: 1,
-    minWidth: 0,
-  },
-  summaryAirportCode: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 20,
-    letterSpacing: 0.4,
-  },
-  summaryAirportCity: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    marginTop: 2,
-  },
-  summaryRouteLine: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  summaryDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: "rgba(180, 199, 223, 0.22)",
-    marginTop: 10,
-    marginBottom: 14,
-  },
-  summaryStats: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  summaryStat: {
-    flex: 1,
-    alignItems: "center",
-    gap: 3,
-  },
-  summaryStatValue: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 18,
-  },
-  summaryStatLabel: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 9,
-    letterSpacing: 0.5,
-    textAlign: "center",
-  },
-  summaryStatDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 42,
-    backgroundColor: "rgba(180, 199, 223, 0.22)",
-  },
-  sectionHeading: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    letterSpacing: 1.2,
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  activitiesRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  activityCard: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 118,
-    borderRadius: 18,
-    paddingHorizontal: 10,
-    paddingVertical: 12,
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-  },
-  activityCardPrimary: {
-    backgroundColor: CORES.cardDestaque,
-    borderColor: CORES.cardDestaqueBorda,
-  },
-  activityTitle: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 11,
-    marginTop: 4,
-  },
-  activityTitlePrimary: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    marginTop: 4,
-  },
-  activityValue: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 19,
-  },
-  activityValuePrimary: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 20,
-  },
-  activityCaption: {
-    color: CORES.muted,
-    fontFamily: "Inter_700Bold",
-    fontSize: 8,
-    letterSpacing: 0.6,
-  },
-  activityCaptionPrimary: {
-    color: CORES.ciano,
-    fontFamily: "Inter_700Bold",
-    fontSize: 8,
-    letterSpacing: 0.6,
-  },
-  datePickerCard: {
-    marginTop: 8,
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 6,
-    borderRadius: 22,
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-  },
-  monthNavigation: {
-    marginTop: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  monthHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-start",
-    gap: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 2,
-  },
-  monthTitle: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontFamily: "Inter_700Bold",
-    textTransform: "capitalize",
-  },
-  dayPills: {
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 6,
-    minWidth: "100%",
-    paddingHorizontal: 2,
-    paddingVertical: 8,
-  },
-  dayPillTouch: {
-    width: 44,
-  },
-  dayPill: {
-    width: 42,
-    minHeight: 58,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 7,
-    borderRadius: 16,
-    backgroundColor: CORES.pillBg,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-  },
-  dayPillSelected: {
-    backgroundColor: "#C8F0A8",
-    borderColor: "#C8F0A8",
-  },
-  dayNumber: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    lineHeight: 18,
-    fontFamily: "Inter_700Bold",
-  },
-  dayName: {
-    color: CORES.textoSecundario,
-    fontSize: 9,
-    lineHeight: 12,
-    fontFamily: "Inter_600SemiBold",
-    marginTop: 2,
-  },
-  dayTextSelected: {
-    color: "#17311E",
-  },
-  dayDot: {
-    position: "absolute",
-    bottom: 4,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "transparent",
-  },
-  dayDotVisible: {
-    backgroundColor: CORES.ciano,
-  },
-  dayDotSelected: {
-    backgroundColor: "#315B34",
-  },
-  showAllDates: {
-    alignSelf: "center",
-    paddingHorizontal: 10,
-    paddingTop: 4,
-    paddingBottom: 2,
-  },
-  showAllDatesText: {
-    color: CORES.ciano,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 11,
-  },
-  scheduleHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 16,
-    marginBottom: 2,
-  },
-  scheduleDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: CORES.ciano,
-  },
-  scheduleTitle: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    letterSpacing: 0.8,
-  },
-  scheduleDate: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  filterScroll: {
-    width: "100%",
-    height: 48,
-    marginBottom: 14,
-  },
-  filterBar: {
-    flexGrow: 1,
-  },
-  filterTrack: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 5,
-    borderRadius: 999,
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    overflow: "hidden",
-  },
-  filterIndicator: {
-    position: "absolute",
-    left: 5,
-    top: 5,
-    bottom: 5,
-    borderRadius: 999,
-    backgroundColor: CORES.destaque,
-  },
-  filterSegment: {
-    flex: 1,
-    minWidth: 0,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  filterSegmentText: {
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 11,
-    textAlign: "center",
-  },
-  filterSegmentTextActive: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-  },
-  flightRowTouch: {
-    width: "100%",
-    marginBottom: 10,
-    borderRadius: 18,
-  },
-  scheduledFlightCard: {
-    minHeight: 76,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 18,
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-  },
-  scheduledFlightNext: {
-    backgroundColor: CORES.cardDestaque,
-    borderColor: CORES.cardDestaqueBorda,
-  },
-  scheduledFlightIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: CORES.pillBg,
-  },
-  scheduledFlightDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: CORES.cardBorda,
-  },
-  scheduledFlightInfo: {
-    flex: 1,
-    minWidth: 0,
-  },
-  scheduledFlightRoute: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 14,
-  },
-  scheduledFlightMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 5,
-  },
-  scheduledFlightRegistration: {
-    flexShrink: 1,
-    color: CORES.textoSecundario,
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-  },
-  scheduledFlightDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: CORES.muted,
-  },
-  scheduledFlightArrow: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: CORES.pillBg,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statusBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  statusBadgeText: {
-    fontSize: 10,
-    fontFamily: "Inter_700Bold",
-  },
-  detailTabTrack: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 10,
-    marginBottom: 8,
-    padding: 5,
-    borderRadius: 999,
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    overflow: "hidden",
-  },
-  detailTabContent: {
-    gap: 8,
-  },
-  detailFlightCard: {
-    backgroundColor: CORES.card,
-    borderColor: CORES.cardBorda,
-    borderWidth: 1,
-    borderRadius: 22,
-    overflow: "hidden",
-  },
-  detailCover: {
-    height: 116,
-    overflow: "hidden",
-    backgroundColor: CORES.pillBg,
-  },
-  detailCoverImage: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: "100%",
-    height: "100%",
-  },
-  detailCoverShade: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "rgba(5, 20, 40, 0.48)",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-  },
-  detailCoverTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-  },
-  detailCoverFlight: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontFamily: "Inter_700Bold",
-  },
-  detailCoverRegistration: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-  },
-  detailRouteRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 18,
-    paddingTop: 16,
-  },
-  detailAirport: {
-    flex: 1,
-    minWidth: 0,
-  },
-  detailAirportCode: {
-    color: "#FFFFFF",
-    fontSize: 26,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: -0.4,
-  },
-  detailAirportCity: {
-    color: CORES.muted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  detailRouteCenter: {
-    flex: 0.9,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  routeLineWrap: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  routeDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: CORES.ciano,
-  },
-  dashedLine: {
-    flex: 1,
-    height: 1,
-    borderBottomWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "rgba(180, 199, 223, 0.5)",
-  },
-  detailPlane: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "rgba(22, 142, 255, 0.16)",
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 255, 0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  detailFlightMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    marginTop: 14,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: CORES.cardBorda,
-  },
-  detailFlightTime: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-  },
-  detailFlightDate: {
-    color: CORES.textoSecundario,
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-  },
-  between: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  section: {
-    color: CORES.muted,
-    fontSize: 11,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 1.4,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  secondary: {
-    fontSize: 13,
-    color: CORES.textoSecundario,
-    lineHeight: 20,
-  },
-  link: {
-    color: CORES.ciano,
-    fontSize: 13,
-    fontFamily: "Inter_700Bold",
-    marginTop: 8,
-  },
-  rowTitle: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontFamily: "Inter_700Bold",
-  },
-  panel: {
-    backgroundColor: CORES.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    padding: 15,
-    gap: 4,
-    marginBottom: 8,
-  },
-  action: {
-    backgroundColor: CORES.card,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    padding: 15,
-    borderRadius: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  actionText: {
-    color: "#FFFFFF",
-    fontFamily: "Inter_700Bold",
-    fontSize: 14,
-    flex: 1,
-  },
-  leg: {
-    borderTopWidth: 1,
-    borderTopColor: CORES.cardBorda,
-    marginTop: 12,
-    paddingTop: 12,
-    gap: 5,
-  },
-  error: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    padding: 13,
-    backgroundColor: "#4b202a",
-    borderRadius: 12,
-  },
-  editor: {
-    position: "absolute",
-    left: 12,
-    right: 12,
-    backgroundColor: CORES.cardDestaque,
-    borderWidth: 1,
-    borderColor: CORES.ciano,
-    borderRadius: 22,
-    padding: 18,
-    elevation: 15,
-  },
-  timeGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 10,
-    marginVertical: 14,
-  },
-  input: {
-    backgroundColor: CORES.fundo,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    padding: 12,
-    color: "#FFFFFF",
-    fontSize: 16,
-    marginTop: 4,
-  },
-  primary: {
-    backgroundColor: CORES.ciano,
-    borderRadius: 12,
-    minHeight: 46,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryText: {
-    color: CORES.cianoEscuro,
-    fontFamily: "Inter_700Bold",
-    fontSize: 14,
-  },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 20,
-    backgroundColor: "rgba(0,0,0,0.72)",
-  },
-  monthSheet: {
-    backgroundColor: CORES.card,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: CORES.cardBorda,
-    padding: 20,
-  },
-  monthSheetTitle: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-  },
-  monthGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginTop: 16,
-  },
-  weekdayLabel: {
-    width: `${100 / 7}%`,
-    color: CORES.muted,
-    textAlign: "center",
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    paddingBottom: 8,
-  },
-  monthCell: {
-    width: `${100 / 7}%`,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
-  },
-  monthCellText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
-  monthCellDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: CORES.ciano,
-    position: "absolute",
-    bottom: 4,
-  },
-  selectedDay: {
-    backgroundColor: CORES.ciano,
-  },
-  calendarArrow: {
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: CORES.pillBg,
-  },
-  clearMonthDate: {
-    alignItems: "center",
-    paddingTop: 16,
-  },
-  clearDateText: {
-    color: CORES.ciano,
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-  },
+  root: { flex: 1, backgroundColor: "#090F1A" },
+  modalRoot: { flex: 1, backgroundColor: "#090F1A" },
 });
