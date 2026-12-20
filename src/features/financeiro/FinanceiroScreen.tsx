@@ -319,7 +319,7 @@ export default function FinanceiroScreen() {
             <Folder
               key={competencia}
               color="blue"
-              size="lg"
+              size="md"
               label={nomeCompetencia(competencia)}
               onPress={() => setMesAberto(competencia)}
             />

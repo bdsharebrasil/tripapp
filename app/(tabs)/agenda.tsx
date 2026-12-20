@@ -766,14 +766,6 @@ export default function AgendaScreen() {
               <View style={s.headerActions}>
                 <Toque
                   accessibilityRole="button"
-                  accessibilityLabel="Criar agendamento"
-                  onPress={() => router.push("/criar-agendamento")}
-                  style={s.circleBtn}
-                >
-                  <Icon name="plus" size={20} color="#FFFFFF" />
-                </Toque>
-                <Toque
-                  accessibilityRole="button"
                   accessibilityLabel="Buscar voos"
                   onPress={() => setSearchOpen((open) => !open)}
                   style={[

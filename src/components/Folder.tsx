@@ -92,7 +92,8 @@ const cores = {
     papelFrente: "#eff6ff",
     papelBorda: "#bfdbfe",
     linha: "rgba(147, 197, 253, 0.4)",
-    rotulo: "rgba(30, 64, 175, 0.2)",
+    rotulo: "rgba(255, 255, 255, 0.8)",
+    rotuloTexto: "#1E3A8A",
   },
   orange: {
     gradiente: ["#fb923c", "#f97316"] as const,
@@ -101,7 +102,8 @@ const cores = {
     papelFrente: "#fff7ed",
     papelBorda: "#fed7aa",
     linha: "rgba(251, 146, 60, 0.4)",
-    rotulo: "rgba(124, 45, 18, 0.2)",
+    rotulo: "rgba(255, 255, 255, 0.8)",
+    rotuloTexto: "#7C2D12",
   },
 } as const;
 
@@ -262,7 +264,7 @@ export function Folder({ color = "blue", size = "lg", label, onPress }: FolderPr
             },
           ]}
         >
-          <Text numberOfLines={1} style={[styles.rotuloTexto, { fontSize: d.rotuloFonte }]}>
+          <Text numberOfLines={1} style={[styles.rotuloTexto, { fontSize: d.rotuloFonte, color: c.rotuloTexto }]}>
             {label}
           </Text>
         </View>
@@ -296,5 +298,5 @@ const styles = StyleSheet.create({
   aba: { position: "absolute", left: 0, right: 0, bottom: 0 },
   linhaAba: { flexDirection: "row", alignItems: "flex-end" },
   rotulo: { position: "absolute", borderRadius: 999 },
-  rotuloTexto: { color: "#FFFFFF", fontFamily: "Inter_500Medium" },
+  rotuloTexto: { fontFamily: "Inter_600SemiBold" },
 });
