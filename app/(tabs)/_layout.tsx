@@ -6,7 +6,7 @@ export default function TabLayout() {
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: "Início" }} />
-      <Tabs.Screen name="agenda" options={{ title: "Meus voos" }} />
+      <Tabs.Screen name="agenda" options={{ title: "Voos" }} />
       <Tabs.Screen name="plano-voo" options={{ title: "Plano de voo" }} />
       <Tabs.Screen
         name="despesa-viagem"
