@@ -25,6 +25,7 @@ export type ProfileLink = {
   rotulo: string;
   icone?: Icone;
   onClick: () => void;
+  estilo?: StyleProp<ViewStyle>;
 };
 
 type ProfileCardFullProps = {
@@ -34,10 +35,6 @@ type ProfileCardFullProps = {
   stats: ProfileStat[];
   links?: ProfileLink[];
   avatar?: ReactNode;
-  acaoSecundariaTexto?: string;
-  aoAcaoSecundaria?: () => void;
-  acaoPrimariaTexto?: string;
-  aoAcaoPrimaria?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -48,15 +45,9 @@ export function ProfileCardFull({
   stats,
   links = [],
   avatar,
-  acaoSecundariaTexto,
-  aoAcaoSecundaria,
-  acaoPrimariaTexto,
-  aoAcaoPrimaria,
   style,
 }: ProfileCardFullProps) {
   const [larguraCapa, setLarguraCapa] = useState(0);
-  const temAcaoSecundaria = !!acaoSecundariaTexto && !!aoAcaoSecundaria;
-  const temAcaoPrimaria = !!acaoPrimariaTexto && !!aoAcaoPrimaria;
 
   return (
     <View style={[styles.cartao, style]}>
@@ -152,7 +143,7 @@ export function ProfileCardFull({
                   accessibilityRole="button"
                   accessibilityLabel={link.rotulo}
                   onPress={link.onClick}
-                  style={styles.chip}
+                  style={[styles.chip, link.estilo]}
                 >
                   <Icon name={link.icone ?? "link"} size={16} color={AZUL_CELESTE} />
                   <Text style={styles.chipTexto} numberOfLines={1}>
@@ -160,35 +151,6 @@ export function ProfileCardFull({
                   </Text>
                 </Toque>
               ))}
-            </View>
-          )}
-
-          {(temAcaoSecundaria || temAcaoPrimaria) && (
-            <View style={styles.linhaAcoes}>
-              {temAcaoSecundaria && (
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel={acaoSecundariaTexto}
-                  onPress={aoAcaoSecundaria}
-                  style={styles.acaoSecundaria}
-                >
-                  <Text style={styles.acaoSecundariaTexto} numberOfLines={1}>
-                    {acaoSecundariaTexto}
-                  </Text>
-                </Toque>
-              )}
-              {temAcaoPrimaria && (
-                <Toque
-                  accessibilityRole="button"
-                  accessibilityLabel={acaoPrimariaTexto}
-                  onPress={aoAcaoPrimaria}
-                  style={styles.acaoPrimaria}
-                >
-                  <Text style={styles.acaoPrimariaTexto} numberOfLines={1}>
-                    {acaoPrimariaTexto}
-                  </Text>
-                </Toque>
-              )}
             </View>
           )}
         </View>
@@ -332,7 +294,12 @@ const styles = StyleSheet.create({
     color: tema.suave,
   },
   divisor: { width: 1, height: 28, backgroundColor: tema.borda },
-  linhaLinks: { flexDirection: "row", alignItems: "center", gap: 10 },
+  linhaLinks: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -347,35 +314,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     fontSize: 12,
     color: tema.texto,
-  },
-  linhaAcoes: { flexDirection: "row", gap: 10, paddingTop: 2 },
-  acaoSecundaria: {
-    flex: 1,
-    height: 48,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#132437",
-    borderWidth: 1,
-    borderColor: tema.borda,
-  },
-  acaoSecundariaTexto: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
-    color: tema.texto,
-  },
-  acaoPrimaria: {
-    flex: 1,
-    height: 48,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: tema.destaque,
-  },
-  acaoPrimariaTexto: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 14,
-    color: "#141106",
   },
   compacto: {
     flexDirection: "row",

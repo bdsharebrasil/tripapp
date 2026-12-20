@@ -110,10 +110,6 @@ const mimeFromPath = (path: string): string => {
         ? "image/webp"
         : "application/pdf";
 };
-// AJUSTAR: critério para identificar ressarcimentos na folha.
-const ehRessarcimento = (x: Salary) =>
-  /ressarc/i.test(`${x.rotulo ?? ""} ${x.tipo_pagamento ?? ""}`);
-
 export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
   const insets = useSafeAreaInsets(),
     router = useRouter();
@@ -360,9 +356,6 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
   const cargo = p?.departamento || p?.tipo_user || "Tripulação";
   const canac = p?.canac || data?.tripulante?.canac;
 
-  const ressarcimentosPendentes = salaries
-    .filter((x) => ehRessarcimento(x) && !x.data_pagamento)
-    .reduce((t, x) => t + x.valor_centavos, 0);
   const hoje = new Date().toISOString().slice(0, 10);
   const proximasFerias = [...(data?.ferias || [])]
     .filter((f) => (f.data_fim || "") >= hoje)
@@ -483,6 +476,7 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                   {
                     rotulo: "Minhas horas",
                     icone: "bar-chart-2",
+                    estilo: styles.linkHoras,
                     onClick: () => {
                       setLicencasTab("horas");
                       setSecao("licencas");
@@ -491,6 +485,7 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                   {
                     rotulo: "Documentos",
                     icone: "file-text",
+                    estilo: styles.linkDocumentos,
                     onClick: () => setSecao("docs"),
                   },
                 ]}
@@ -515,33 +510,8 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                     )}
                   </Toque>
                 }
-                acaoSecundariaTexto="Férias"
-                aoAcaoSecundaria={() => setSecao("ferias")}
-                acaoPrimariaTexto="Editar dados"
-                aoAcaoPrimaria={() => setSecao("dados")}
                 style={styles.cartaoPerfil}
               />
-
-              <View style={styles.salario}>
-                <View style={styles.between}>
-                  <View>
-                    <Text style={styles.salarioLabel}>
-                      Ressarcimentos pendentes
-                    </Text>
-                    <Text style={styles.ressarcimento}>
-                      {money(ressarcimentosPendentes)}
-                    </Text>
-                  </View>
-                  <Toque
-                    accessibilityRole="button"
-                    accessibilityLabel="Abrir extrato de pagamentos"
-                    onPress={() => setSecao("salario")}
-                    style={styles.extrato}
-                  >
-                    <Text style={styles.extratoText}>Extrato</Text>
-                  </Toque>
-                </View>
-              </View>
 
               <Toque
                 accessibilityRole="button"
@@ -980,30 +950,16 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   subtitulo: { fontSize: 14, color: tema.suave, marginTop: 4 },
-  salario: {
-    borderRadius: 24,
-    padding: 20,
-    marginBottom: 16,
-    backgroundColor: "#173250",
-    borderWidth: 1,
-    borderColor: "#24476b",
+  linkHoras: {
+    borderRadius: 12,
+    overflow: "hidden",
+    borderColor: "rgba(28, 137, 150, 1)",
   },
-  salarioLabel: { color: tema.suave, fontSize: 14 },
-  ressarcimento: {
-    color: tema.destaque,
-    fontSize: 18,
-    fontWeight: "800",
-    marginTop: 4,
+  linkDocumentos: {
+    borderRadius: 11,
+    overflow: "hidden",
+    borderColor: "rgba(12, 121, 139, 1)",
   },
-  extrato: {
-    minHeight: 48,
-    paddingHorizontal: 20,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#2a3a55",
-  },
-  extratoText: { color: tema.texto, fontSize: 16, fontWeight: "600" },
   feriasCard: {
     flexDirection: "row",
     alignItems: "center",
