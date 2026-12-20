@@ -97,10 +97,12 @@ function Instrumento({
 function Boletim({
   rotulo,
   cor,
+  borda,
   aoAbrir,
 }: {
   rotulo: "METAR" | "TAF";
   cor: string;
+  borda?: string;
   aoAbrir: () => void;
 }) {
   return (
@@ -108,7 +110,11 @@ function Boletim({
       accessibilityRole="button"
       accessibilityLabel={`Abrir mensagem ${rotulo}`}
       onPress={aoAbrir}
-      style={[s.boletim, { backgroundColor: cor }]}
+      style={[
+        s.boletim,
+        { backgroundColor: cor },
+        borda && { borderWidth: 1, borderColor: borda },
+      ]}
     >
       <Text style={s.boletimTexto}>{rotulo}</Text>
       <Simbolo nome="x" sf="chevron.right" size={12} color="#FFFFFF" />
@@ -186,7 +192,8 @@ export function TilesAerodromo({
       <View style={s.boletins}>
         <Boletim
           rotulo="METAR"
-          cor="rgba(48,209,88,0.9)"
+          cor="rgba(24,192,66,0.43)"
+          borda="rgba(50,199,105,1)"
           aoAbrir={() => aoAbrirBoletim("METAR")}
         />
         <Boletim
