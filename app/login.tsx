@@ -312,7 +312,7 @@ export function LoginScreen({
                 </View>
                 <Text style={s.helper}>
                   {usuario.trim().length === 0
-                    ? "ex.: nome.sobrenome@share-brasil.com"
+                    ? "não é necessário preencher o @share-brasil.com"
                     : `Login com: ${emailCompleto}`}
                 </Text>
               </View>
