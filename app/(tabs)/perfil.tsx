@@ -556,7 +556,6 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                     ),
                   },
                 )}
-                {linha("file-text", "Documentos", () => setSecao("docs"))}
                 {/* AJUSTAR: nomes das rotas abaixo */}
                 {linha("map", "Relatórios de viagem", () =>
                   router.push("/relatorio-viagem"),
