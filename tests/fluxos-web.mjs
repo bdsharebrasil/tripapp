@@ -7,6 +7,7 @@ const { server, url } = await criarServidorQA();
 const errors = [];
 const virtualConsole = new VirtualConsole();
 virtualConsole.on("jsdomError", (error) => errors.push(error));
+virtualConsole.on("error", (...args) => errors.push(new Error(args.join(" "))));
 
 const waitFor = async (condition, label, document) => {
   for (let attempt = 0; attempt < 150; attempt += 1) {

@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { Toque } from "@/src/components/ui";
 import { Simbolo } from "./Simbolo";
 
-/** Cabeçalho centralizado: local, temperatura grande, condição e máxima. */
+/** Clima local compacto alinhado à esquerda, como um painel diário. */
 export function HeroClima({
   local,
   icao,
@@ -31,10 +31,9 @@ export function HeroClima({
       >
         <Simbolo nome="map" size={13} color="rgba(255,255,255,0.9)" />
         <Text style={s.local} numberOfLines={1}>
-          {local}
+          {local} · {icao}
         </Text>
       </Toque>
-      <Text style={s.icao}>{icao}</Text>
       {carregando && temperatura == null ? (
         <ActivityIndicator color="#FFFFFF" size="large" style={s.espaco} />
       ) : (
@@ -60,38 +59,41 @@ const sombra = {
 } as const;
 
 const s = StyleSheet.create({
-  raiz: { alignItems: "center", paddingTop: 12, paddingBottom: 8 },
+  raiz: { alignItems: "flex-start", paddingTop: 2, paddingBottom: 2 },
   localBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    maxWidth: "88%",
+    paddingHorizontal: 4,
+    paddingVertical: 3,
+    maxWidth: "100%",
   },
-  local: { fontSize: 28, fontWeight: "500", color: "#FFFFFF", ...sombra },
-  icao: {
-    fontSize: 13,
+  local: {
+    fontSize: 14,
     fontWeight: "600",
-    letterSpacing: 1,
-    color: "rgba(255,255,255,0.72)",
-    marginTop: 2,
-  },
-  espaco: { height: 104, marginTop: 4 },
-  temperatura: {
-    fontSize: 98,
-    lineHeight: 104,
-    fontWeight: "200",
-    color: "#FFFFFF",
-    marginLeft: 14, // compensa o grau para centralizar o número
+    color: "rgba(255,255,255,0.9)",
     ...sombra,
   },
-  condicao: { fontSize: 20, fontWeight: "500", color: "#FFFFFF", ...sombra },
+  espaco: { height: 60, marginTop: 4, alignSelf: "flex-start" },
+  temperatura: {
+    fontSize: 58,
+    lineHeight: 64,
+    fontWeight: "300",
+    color: "#FFFFFF",
+    marginLeft: 2,
+    ...sombra,
+  },
+  condicao: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    ...sombra,
+  },
   maxima: {
-    fontSize: 20,
+    fontSize: 14,
     fontWeight: "500",
     color: "rgba(255,255,255,0.86)",
-    marginTop: 2,
+    marginTop: 1,
     ...sombra,
   },
 });

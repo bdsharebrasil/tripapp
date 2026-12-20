@@ -13,6 +13,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 import { Icon, Toque, type Icone } from "./ui";
 
 type Props = Parameters<
@@ -44,8 +45,8 @@ const TEMAS = {
   dark: {
     barra: "#111B2B",
     borda: "rgba(255, 255, 255, 0.12)",
-    bead: "#FFFFFF",
-    textoAtivo: "#10152B",
+    bead: "#F5C542",
+    textoAtivo: "#F5C542",
     iconeInativo: "#9AA3BC",
     textoInativo: "#C8D0E3",
     sombra: "#000000",
@@ -252,7 +253,7 @@ function BarraMeniscus({
                   s.beadInner,
                   {
                     backgroundColor: pal.bead,
-                    borderColor: `${itemAtivo.accent}66`,
+                    borderColor: "#FFE28A",
                   },
                 ]}
               />
@@ -274,18 +275,30 @@ function BarraMeniscus({
                 style={s.tab}
               >
                 <View style={s.tabContent}>
-                  <Icon
-                    name={meta.icone}
-                    size={20}
-                    strokeWidth={isAtiva ? 2.4 : 1.9}
-                    color={isAtiva ? pal.textoAtivo : pal.iconeInativo}
-                    style={nome === "agenda" ? s.aviaoHorizontal : undefined}
-                  />
+                  <View style={s.iconeFrame}>
+                    {nome === "agenda" ? (
+                      <Svg width={22} height={22} viewBox="0 0 24 24">
+                        <Path
+                          d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16Z"
+                          fill={isAtiva ? "#111B2B" : pal.iconeInativo}
+                        />
+                      </Svg>
+                    ) : (
+                      <Icon
+                        name={meta.icone}
+                        size={20}
+                        strokeWidth={isAtiva ? 2.4 : 1.9}
+                        color={isAtiva ? "#111B2B" : pal.iconeInativo}
+                      />
+                    )}
+                  </View>
                   <Text
                     numberOfLines={1}
                     style={[
                       s.label,
-                      { color: isAtiva ? pal.textoAtivo : pal.textoInativo },
+                      {
+                        color: isAtiva ? pal.textoAtivo : pal.textoInativo,
+                      },
                     ]}
                   >
                     {meta.titulo}
@@ -384,8 +397,8 @@ const s = StyleSheet.create({
     overflow: "hidden",
     borderRadius: 999,
     borderWidth: 1,
-    padding: 5,
-    shadowOpacity: 0.28,
+    padding: 4,
+    shadowOpacity: 0.4,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
   },
@@ -397,23 +410,25 @@ const s = StyleSheet.create({
     position: "relative",
     flexDirection: "row",
     alignItems: "center",
-    height: 68,
+    height: 58,
   },
   bead: {
     position: "absolute",
-    top: 0,
-    bottom: 0,
-    paddingHorizontal: 2,
+    top: 1,
+    height: 42,
     justifyContent: "center",
+    alignItems: "center",
   },
   beadInner: {
-    flex: 1,
-    borderRadius: 999,
-    borderWidth: 1,
+    width: 42,
+    height: 42,
+    alignSelf: "center",
+    borderRadius: 21,
+    borderWidth: 1.5,
   },
   tab: {
     flex: 1,
-    height: 68,
+    height: 58,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 2,
@@ -421,13 +436,18 @@ const s = StyleSheet.create({
   tabContent: {
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
+    gap: 1,
     paddingHorizontal: 4,
+  },
+  iconeFrame: {
+    width: 42,
+    height: 42,
+    alignItems: "center",
+    justifyContent: "center",
   },
   label: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 10.5,
-    lineHeight: 13,
+    fontSize: 9.5,
+    lineHeight: 12,
   },
-  aviaoHorizontal: { transform: [{ rotate: "45deg" }] },
 });

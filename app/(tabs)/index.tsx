@@ -920,14 +920,25 @@ const COR_MENU: Record<string, string> = {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#0B1226" },
   safe: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingBottom: 140, gap: 24 },
+  content: { paddingHorizontal: 16, paddingBottom: 140, gap: 18 },
   barra: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingTop: 4,
   },
-  perfil: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 },
+  perfil: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flexShrink: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 26,
+    backgroundColor: "rgba(18,34,58,0.48)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.14)",
+  },
   avatar: {
     width: 40,
     height: 40,

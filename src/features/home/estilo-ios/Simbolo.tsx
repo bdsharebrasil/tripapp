@@ -24,7 +24,7 @@ const SF: Partial<Record<Icone, SFSymbol>> = {
   wind: "wind",
   eye: "eye.fill",
   gauge: "gauge.with.needle.fill",
-  menu: "ellipsis",
+  menu: "line.3.horizontal",
   map: "location.fill",
 };
 

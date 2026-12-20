@@ -28,11 +28,12 @@ export function AtalhosIOS({
         <Text style={s.titulo}>Atalhos</Text>
         <Toque
           accessibilityRole="button"
-          accessibilityLabel="Editar atalhos da tela inicial"
+          accessibilityLabel="Configurar atalhos da tela inicial"
           onPress={aoEditar}
           hitSlop={10}
+          style={s.botaoEditar}
         >
-          <Text style={s.editar}>Editar</Text>
+          <Simbolo nome="settings" size={16} color={ios.amarelo} />
         </Toque>
       </View>
       <View style={s.linha}>
@@ -70,18 +71,30 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   titulo: { fontSize: 22, fontWeight: "700", color: "#FFFFFF" },
-  editar: { fontSize: 17, color: "#FFFFFF", fontWeight: "500" },
-  linha: { flexDirection: "row", gap: 8 },
+  botaoEditar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,214,10,0.12)",
+  },
+  linha: { flexDirection: "row", gap: 10 },
   item: { flex: 1, alignItems: "center", gap: 7 },
   icone: {
-    width: 64,
-    height: 64,
-    borderRadius: 15,
+    width: 56,
+    height: 56,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255,255,255,0.28)",
     ...continuo,
   },
-  rotulo: { fontSize: 12, fontWeight: "500", color: ios.rotulo, textAlign: "center" },
+  rotulo: {
+    fontSize: 11,
+    fontWeight: "500",
+    color: ios.rotulo,
+    textAlign: "center",
+  },
 });
