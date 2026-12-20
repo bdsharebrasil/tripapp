@@ -171,13 +171,13 @@ export function TilesAerodromo({
           titulo="VISIBILIDADE"
           nota={m.visibilidade === "≥10" ? "Ampla" : "Do METAR"}
         >
-          <Simbolo nome="eye" size={22} color={ios.ciano} />
+          <Simbolo nome="eye" size={16} color={ios.ciano} />
           <Text style={s.valor}>{m.visibilidade ?? "—"}</Text>
           <Text style={s.unidadeGrande}>km</Text>
         </Instrumento>
 
         <Instrumento titulo="QNH" nota="Ajuste do altímetro">
-          <Simbolo nome="gauge" size={22} color={ios.roxo} />
+          <Simbolo nome="gauge" size={16} color={ios.roxo} />
           <Text style={s.valor}>{qnh ?? "—"}</Text>
           <Text style={s.unidadeGrande}>hPa</Text>
         </Instrumento>
