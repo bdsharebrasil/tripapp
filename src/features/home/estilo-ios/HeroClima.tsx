@@ -76,8 +76,8 @@ const s = StyleSheet.create({
   },
   espaco: { height: 60, marginTop: 4, alignSelf: "flex-start" },
   temperatura: {
-    fontSize: 58,
-    lineHeight: 64,
+    fontSize: 44,
+    lineHeight: 50,
     fontWeight: "300",
     color: "#FFFFFF",
     marginLeft: 2,

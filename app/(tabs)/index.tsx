@@ -125,11 +125,6 @@ const MENU_NAVEGACAO: { titulo: string; icone: Icone; path: Href }[] = [
   },
   { titulo: "Plano de voo", icone: "navigation", path: "/(tabs)/plano-voo" },
   {
-    titulo: "Consulta de aeródromo",
-    icone: "map",
-    path: "/consulta-aerodromo",
-  },
-  {
     titulo: "Despesas e relatórios",
     icone: "file-text",
     path: "/(tabs)/despesa-viagem",
@@ -549,7 +544,6 @@ export default function HomeScreen() {
   const [boletim, setBoletim] = useState<"METAR" | "TAF" | null>(null);
   const m = lerMetar(clima?.metar);
   const temperatura = m.temperatura ?? clima?.temperature_c ?? null;
-  const codigoClima = clima?.metar ? m.condicao.codigo : "not-available";
   const condicaoTexto = clima?.metar
     ? m.condicao.texto
     : carregandoClima
@@ -560,7 +554,6 @@ export default function HomeScreen() {
     : lerPrevisaoDiaria(clima?.taf).map((item) => ({ ...item, hoje: false }));
   const fontePrevisao = previsaoSemanal?.length ? "Open-Meteo" : "TAF";
   const maximaHoje = previsao.find((d) => d.hoje)?.temperatura ?? null;
-  const noite = hora < 6 || hora >= 18;
   const agora = new Date();
   const dataExtenso = `${DIAS[agora.getDay()]}, ${agora.getDate()} de ${MESES[agora.getMonth()]}`;
   const icaoAtual = clima?.loc || localHome.codigo;
@@ -577,7 +570,7 @@ export default function HomeScreen() {
   return (
     <View style={s.root}>
       <StatusBar style="light" />
-      <FundoCeu codigo={codigoClima} noite={noite} />
+      <FundoCeu />
       <SafeAreaView edges={["top"]} style={s.safe}>
         {!!error && (
           <ErroConsulta mensagem={error} atualizar={() => void load()} />
@@ -907,7 +900,6 @@ const COR_MENU: Record<string, string> = {
   "Meus voos": ios.azul,
   "Diário de bordo": ios.ciano,
   "Plano de voo": ios.ciano,
-  "Consulta de aeródromo": ios.ciano,
   "Despesas e relatórios": ios.laranja,
   Financeiro: ios.verde,
   Manutenção: ios.vermelho,
