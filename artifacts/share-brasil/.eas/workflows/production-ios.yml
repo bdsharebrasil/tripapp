@@ -18,7 +18,7 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: https://api.share-brasil.com
       EXPO_PUBLIC_SUPABASE_URL: https://jilmlmdgeyzubylncpjy.supabase.co
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_7xFUuqzVjAb5LA22UN0S
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_7xFUuqzVjAb5LA22UN0S
 
   get_ios_build:
     name: Find production ios build
