@@ -653,6 +653,7 @@ export default function HomeScreen() {
             <HeroClima
               local={localHome.nome}
               icao={icaoAtual}
+              data={dataExtenso}
               temperatura={temperatura}
               condicao={condicaoTexto}
               sensacao={climaAgora?.sensacao ?? null}
@@ -792,7 +793,6 @@ export default function HomeScreen() {
               </View>
             )}
 
-            <Text style={s.rodape}>{dataExtenso}</Text>
           </ScrollView>
         )}
       </SafeAreaView>
@@ -996,12 +996,6 @@ const s = StyleSheet.create({
   vazio: { padding: 20, alignItems: "center", gap: 4 },
   vazioTitulo: { fontSize: 17, fontWeight: "600", color: "#FFFFFF" },
   vazioApoio: { fontSize: 13, color: ios.rotuloSec, textAlign: "center" },
-  rodape: {
-    textAlign: "center",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.6)",
-    marginTop: -4,
-  },
   legendaFolha: { fontSize: 13, color: ios.rotuloSec, paddingHorizontal: 4 },
   erroFolha: { fontSize: 13, color: ios.vermelho, paddingHorizontal: 4, marginTop: -8 },
   campoLinha: {

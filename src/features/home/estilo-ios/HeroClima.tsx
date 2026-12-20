@@ -7,6 +7,7 @@ import { Simbolo } from "./Simbolo";
 export function HeroClima({
   local,
   icao,
+  data,
   temperatura,
   condicao,
   sensacao,
@@ -17,6 +18,7 @@ export function HeroClima({
 }: {
   local: string;
   icao: string;
+  data: string;
   temperatura: number | null;
   condicao: string;
   sensacao: number | null;
@@ -45,6 +47,7 @@ export function HeroClima({
           {local} · {icao} · agora
         </Text>
       </Toque>
+      <Text style={s.data}>{data}</Text>
       {carregando && temperatura == null ? (
         <ActivityIndicator color="#FFFFFF" size="large" style={s.espaco} />
       ) : (
@@ -84,6 +87,13 @@ const s = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     color: "rgba(255,255,255,0.9)",
+    ...sombra,
+  },
+  data: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "rgba(255,255,255,0.86)",
+    marginLeft: 4,
     ...sombra,
   },
   espaco: { height: 60, marginTop: 4, alignSelf: "flex-start" },
