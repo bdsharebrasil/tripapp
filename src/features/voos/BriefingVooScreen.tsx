@@ -329,7 +329,10 @@ export function BriefingVooScreen({
             <Text style={s.sectionTitle}>Tripulação & Passageiros</Text>
           </View>
           {voo.tripulacao.map((t, i) => (
-            <View key={`${t.funcao}-${t.codigoAnac}-${i}`} style={s.rowBetween}>
+            <View
+              key={`tripulante-${i}-${t.nome}-${t.funcao}`}
+              style={s.rowBetween}
+            >
               <Text style={s.secondarySmall}>
                 {t.nome} ({t.funcao})
               </Text>

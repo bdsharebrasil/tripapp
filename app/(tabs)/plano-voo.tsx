@@ -238,7 +238,7 @@ export default function PlanoVooScreen() {
             )}
             contentContainerStyle={[
               styles.list,
-              { paddingBottom: 90 + insets.bottom },
+              { paddingBottom: 24 },
             ]}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={

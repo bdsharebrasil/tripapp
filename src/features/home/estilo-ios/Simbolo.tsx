@@ -21,7 +21,6 @@ const SF: Partial<Record<Icone, SFSymbol>> = {
   check: "checkmark",
   x: "xmark",
   cloud: "cloud.fill",
-  wind: "wind",
   eye: "eye.fill",
   gauge: "gauge.with.needle.fill",
   menu: "line.3.horizontal",

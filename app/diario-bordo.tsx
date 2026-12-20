@@ -30,7 +30,6 @@ import {
 } from "react-native";
 import {
   SafeAreaView,
-  useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { FotoAeronave } from "@/src/components/FotoAeronave";
@@ -180,8 +179,7 @@ export default function DiarioBordoMobile() {
 }
 
 function DiarioDoVoo({ vooId }: { vooId?: string }) {
-  const router = useRouter(),
-    insets = useSafeAreaInsets();
+  const router = useRouter();
   const [voos, setVoos] = useState<AeronaveDiario[]>([]);
   const [busca, setBusca] = useState("");
   const [detail, setDetail] = useState<FlightDetail | null>(null),
@@ -420,7 +418,7 @@ function DiarioDoVoo({ vooId }: { vooId?: string }) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             padding: 17,
-            paddingBottom: insets.bottom + 110,
+            paddingBottom: 24,
           }}
         >
           {!vooId ? (
@@ -912,7 +910,7 @@ function DiarioMensal({
         acao={() => void refetch()}
       />
       <ScrollView
-        contentContainerStyle={{ padding: 17, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: 17, paddingBottom: 24 }}
         refreshControl={
           <RefreshControl
             refreshing={consulta.isRefetching}

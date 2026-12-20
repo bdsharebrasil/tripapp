@@ -33,7 +33,6 @@ export type PerfilCompleto = {
     canac?: string;
     cht_qr_payload?: string | null;
     cht_qr_hash?: string | null;
-    cht_pdf_key?: string | null;
     cht_emitida_em?: string | null;
     cma_classe?: string | null;
     cma_validade?: string | null;

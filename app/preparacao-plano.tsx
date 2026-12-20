@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import {
   SafeAreaView,
-  useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { Cabecalho, Icon, tema, Toque } from "@/src/components/ui";
 import { avisar, confirmar } from "@/src/lib/confirmar";
@@ -174,7 +173,6 @@ function lerEstado(valor: unknown): EstadoItem {
 
 export default function PreparacaoPlanoScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     id?: string | string[];
     numero?: string | string[];
@@ -333,7 +331,7 @@ export default function PreparacaoPlanoScreen() {
           <ScrollView
             contentContainerStyle={[
               styles.content,
-              { paddingBottom: insets.bottom + 110 },
+              { paddingBottom: 24 },
             ]}
             keyboardShouldPersistTaps="handled"
           >
@@ -460,7 +458,7 @@ export default function PreparacaoPlanoScreen() {
           <View
             style={[
               styles.footer,
-              { paddingBottom: Math.max(insets.bottom, 12) },
+              { paddingBottom: 12 },
             ]}
           >
             <Toque

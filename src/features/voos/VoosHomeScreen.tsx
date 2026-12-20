@@ -274,7 +274,7 @@ const s = StyleSheet.create({
   tabActive: { backgroundColor: "#16355C" },
   tabText: { color: "#B4C7DF", fontSize: 12, fontWeight: "600" },
   tabTextActive: { color: "#FFFFFF" },
-  list: { padding: 16, paddingBottom: 110, gap: 12 },
+  list: { padding: 16, paddingBottom: 20, gap: 12 },
   card: {
     backgroundColor: "#0B2442",
     borderRadius: 18,

@@ -62,7 +62,7 @@ function RootLayoutNav({
   if (!session && currentRoot !== "login") return <Redirect href="/login" />;
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <Stack
         key={session?.user.id || "login"}
         screenOptions={{ headerBackTitle: "Voltar" }}
@@ -114,7 +114,7 @@ function RootLayoutNav({
         />
       </Stack>
       {currentRoot !== "login" && <MenuInferiorGlobal />}
-    </>
+    </View>
   );
 }
 

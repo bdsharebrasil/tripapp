@@ -930,7 +930,7 @@ const COR_MENU: Record<string, string> = {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: FUNDO_ESCURO },
   safe: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingBottom: 140, gap: 18 },
+  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 18 },
   topoClima: { gap: 14, paddingTop: 4 },
   barra: {
     flexDirection: "row",

@@ -13,7 +13,6 @@ import {
 } from "react-native";
 import {
   SafeAreaView,
-  useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { HorasVoo } from "@/src/components/HorasVoo";
@@ -178,7 +177,6 @@ function CartaoHabilitacao({
 }
 
 export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { secao: secaoParam } = useLocalSearchParams<{ secao?: string }>();
@@ -420,6 +418,26 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
     }
   };
 
+  const botaoSair = (
+    <Toque
+      accessibilityRole="button"
+      accessibilityLabel="Sair da conta"
+      accessibilityState={{ disabled: !!busy }}
+      disabled={!!busy}
+      onPress={() => void logout()}
+      style={styles.logoutBtn}
+    >
+      {busy === "logout" ? (
+        <ActivityIndicator size="small" color={tema.perigo} />
+      ) : (
+        <Icon name="log-out" size={17} color={tema.perigo} />
+      )}
+      <Text style={styles.logoutTexto}>
+        {busy === "logout" ? "Saindo…" : "Sair"}
+      </Text>
+    </Toque>
+  );
+
   const p = data?.perfil;
   const fullName = p?.nome_exibicao || p?.nome_completo || "Colaborador";
   const cargo = p?.departamento || p?.tipo_user || "Tripulação";
@@ -503,34 +521,40 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
     <SafeAreaView edges={["top"]} style={styles.root}>
       <View style={styles.header}>
         {secao ? (
-          <View style={styles.headerEsq}>
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel="Voltar ao perfil"
-              onPress={() => {
-                setSecao(null);
-                setEditing(false);
-              }}
-              style={styles.iconBtn}
-            >
-              <Icon name="chevron-left" color={tema.texto} size={20} />
-            </Toque>
-            <Text style={styles.titleSecao}>{TITULOS[secao]}</Text>
-          </View>
+          <>
+            <View style={styles.headerEsq}>
+              <Toque
+                accessibilityRole="button"
+                accessibilityLabel="Voltar ao perfil"
+                onPress={() => {
+                  setSecao(null);
+                  setEditing(false);
+                }}
+                style={styles.iconBtn}
+              >
+                <Icon name="chevron-left" color={tema.texto} size={20} />
+              </Toque>
+              <Text style={styles.titleSecao}>{TITULOS[secao]}</Text>
+            </View>
+            {botaoSair}
+          </>
         ) : (
           <>
             <Text style={styles.title}>Perfil</Text>
-            <Toque
-              accessibilityRole="button"
-              accessibilityLabel="Editar dados pessoais"
-              onPress={() => {
-                setEditing(true);
-                setSecao("dados");
-              }}
-              style={styles.iconBtn}
-            >
-              <Icon name="edit-3" color={tema.texto} size={19} />
-            </Toque>
+            <View style={styles.headerAcoes}>
+              <Toque
+                accessibilityRole="button"
+                accessibilityLabel="Editar dados pessoais"
+                onPress={() => {
+                  setEditing(true);
+                  setSecao("dados");
+                }}
+                style={styles.iconBtn}
+              >
+                <Icon name="edit-3" color={tema.texto} size={19} />
+              </Toque>
+              {botaoSair}
+            </View>
           </>
         )}
       </View>
@@ -554,7 +578,7 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
           contentContainerStyle={{
             paddingHorizontal: 18,
             paddingTop: 6,
-            paddingBottom: insets.bottom + 110,
+            paddingBottom: 24,
           }}
         >
           {!secao && (
@@ -663,10 +687,6 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
                 {menuRow("tool", "Reports de manutenção", () =>
                   router.push("/manutencao"),
                 )}
-                {menuRow("log-out", "Sair", () => void logout(), {
-                  cor: tema.perigo,
-                  ultimo: true,
-                })}
               </View>
             </>
           )}
@@ -1084,7 +1104,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  headerEsq: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerEsq: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flexShrink: 1,
+  },
+  headerAcoes: { flexDirection: "row", alignItems: "center", gap: 8 },
+  logoutBtn: {
+    minHeight: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,107,107,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(255,107,107,0.24)",
+  },
+  logoutTexto: { color: tema.perigo, fontSize: 13, fontWeight: "700" },
   title: { fontSize: 32, fontWeight: "800", letterSpacing: -0.6, color: "#F4F7FA" },
   titleSecao: { fontSize: 21, fontWeight: "800", letterSpacing: -0.3, color: "#F4F7FA" },
   iconBtn: {

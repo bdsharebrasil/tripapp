@@ -10,7 +10,6 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   SafeAreaView,
-  useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { apiFetch, ApiError } from "@/src/lib/api";
@@ -42,8 +41,7 @@ const fmt = (v: number | null | undefined, unit: string) =>
   v != null && Number.isFinite(v) ? `${Math.round(v)} ${unit}` : "—";
 export default function AcompanharVoo() {
   const { vooId } = useLocalSearchParams<{ vooId?: string }>(),
-    router = useRouter(),
-    insets = useSafeAreaInsets();
+    router = useRouter();
   const [user, setUser] = useState<string | null>(null),
     [voo, setVoo] = useState<VooAoVivo | null>(null),
     [gps, setGps] = useState<Posicao | null>(null);
@@ -339,7 +337,7 @@ export default function AcompanharVoo() {
         <ScrollView
           contentContainerStyle={{
             padding: 18,
-            paddingBottom: insets.bottom + 40,
+            paddingBottom: 24,
           }}
         >
           <View style={s.source}>

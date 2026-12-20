@@ -261,6 +261,8 @@ export function ChecklistPreVooScreen({
                     aoAtualizarItem(item.id, novoEstado, item.observacao);
                     if (idx < itensEtapa.length - 1) {
                       setPassoAtivoIdx(idx + 1);
+                    } else if (proximaEtapaIdx !== null) {
+                      setEtapaIdx(proximaEtapaIdx);
                     }
                   }}
                   aoAnterior={

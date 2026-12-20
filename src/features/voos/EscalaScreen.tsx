@@ -218,7 +218,7 @@ export function EscalaScreen({ voos, atualizando, aoAtualizar, aoAbrirVoo }: Pro
 }
 
 const s = StyleSheet.create({
-  lista: { padding: 16, paddingBottom: 110, gap: 12 },
+  lista: { padding: 16, paddingBottom: 20, gap: 12 },
   cabecalho: { gap: 12 },
   seletor: {
     flexDirection: "row",

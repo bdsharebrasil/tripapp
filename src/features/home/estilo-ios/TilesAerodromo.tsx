@@ -175,7 +175,7 @@ export function TilesAerodromo({
       <View style={s.cabecalho}>
         <View style={s.tituloRow}>
           <Text style={s.tituloPainel}>Painel {icao}</Text>
-          <Simbolo nome="wind" size={14} color={ios.ciano} />
+          <Simbolo nome="wind" size={18} color={ios.ciano} />
         </View>
 
         <View style={s.boletins}>
@@ -278,10 +278,10 @@ const s = StyleSheet.create({
   },
   bussolaCentro: { position: "absolute", alignItems: "center" },
   valorMedio: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: "700",
     color: "#FFFFFF",
-    lineHeight: 22,
+    lineHeight: 18,
   },
   unidade: {
     fontSize: 10,
@@ -290,10 +290,10 @@ const s = StyleSheet.create({
     lineHeight: 11,
   },
   valor: {
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: "700",
     color: "#FFFFFF",
-    lineHeight: 20,
+    lineHeight: 17,
     marginTop: 1,
   },
   unidadeMini: {

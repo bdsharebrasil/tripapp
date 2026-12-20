@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import {
   SafeAreaView,
-  useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { Cabecalho, Icon, tema, Toque } from "@/src/components/ui";
 import { avisar } from "@/src/lib/confirmar";
@@ -124,7 +123,6 @@ export default function ConsultaAerodromoScreen({
   integrado?: boolean;
 } = {}) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ icao?: string | string[] }>();
   const parametroIcao = Array.isArray(params.icao)
     ? params.icao[0]
@@ -327,7 +325,7 @@ export default function ConsultaAerodromoScreen({
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + 28 },
+          { paddingBottom: 24 },
         ]}
         keyboardShouldPersistTaps="handled"
       >

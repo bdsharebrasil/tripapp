@@ -1,14 +1,10 @@
 import { ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Cabecalho, u } from "@/src/components/ui";
 import { HorasVoo } from "@/src/components/HorasVoo";
 export default function MinhasHoras() {
-  const router = useRouter(),
-    insets = useSafeAreaInsets();
+  const router = useRouter();
   return (
     <SafeAreaView edges={["top"]} style={u.root}>
       <Cabecalho
@@ -20,7 +16,7 @@ export default function MinhasHoras() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: 18,
-          paddingBottom: insets.bottom + 40,
+          paddingBottom: 24,
         }}
       >
         <HorasVoo />

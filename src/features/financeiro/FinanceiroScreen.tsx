@@ -312,7 +312,7 @@ export default function FinanceiroScreen() {
       ) : mostrandoPastas ? (
         <ScrollView
           refreshControl={refreshControl}
-          contentContainerStyle={[styles.grade, { paddingBottom: Platform.OS === "web" ? 84 + 34 : 80 }]}
+          contentContainerStyle={[styles.grade, { paddingBottom: 20 }]}
           showsVerticalScrollIndicator={false}
         >
           {pastas.map(([competencia]) => (
@@ -355,7 +355,7 @@ export default function FinanceiroScreen() {
               </Text>
             )}
             stickySectionHeadersEnabled={false}
-            contentContainerStyle={[styles.list, { paddingBottom: Platform.OS === "web" ? 84 + 34 : 80 }]}
+            contentContainerStyle={[styles.list, { paddingBottom: 20 }]}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
               <View style={styles.empty}>
