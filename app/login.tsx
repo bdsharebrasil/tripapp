@@ -251,10 +251,8 @@ export function LoginScreen({
                   <Icon name="airplane" size={34} color={CORES.midnight} />
                 )}
               </View>
-              <Text style={s.brandTitle}>Share Brasil</Text>
-              <Text style={s.brandSubtitle}>
-                ADMINISTRADORA DE COTAS DE AERONAVES
-              </Text>
+              <Text style={s.brandTitle}>Trip Share Brasil</Text>
+           
             </Animated.View>
 
             {/* Card de Login */}
@@ -346,7 +344,7 @@ export function LoginScreen({
                     }
                   >
                     <Icon
-                      name={mostrarSenha ? "eye-off" : "eye"}
+                      name={mostrarSenha ? "eyeOff" : "eye"}
                       size={18}
                       color={CORES.textSecondary}
                     />
