@@ -398,7 +398,16 @@ const styles = StyleSheet.create({
   relAlertText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1 },
   filterChip: { borderRadius: 100, paddingHorizontal: 14, paddingVertical: 7 },
   filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  grade: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", padding: 16, gap: 16 },
+  grade: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 16,
+    paddingLeft: 39,
+    paddingRight: 23,
+    gap: 27,
+  },
   seletorAno: { paddingTop: 8, paddingBottom: 4, alignItems: "flex-end", justifyContent: "center" },
   seletorAnoBotao: {
     flexDirection: "row",
