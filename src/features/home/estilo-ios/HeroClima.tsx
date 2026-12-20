@@ -70,7 +70,7 @@ export function HeroClima({
 const sombra = {
   textShadowColor: "rgba(0,0,0,0.18)",
   textShadowOffset: { width: 0, height: 1 },
-  textShadowRadius: 6,
+  textShadowRadius: 2,
 } as const;
 
 const s = StyleSheet.create({
@@ -85,13 +85,13 @@ const s = StyleSheet.create({
   },
   local: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "200",
     color: "rgba(255,255,255,0.9)",
     ...sombra,
   },
   data: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "200",
     color: "rgba(255,255,255,0.86)",
     marginLeft: 4,
     ...sombra,

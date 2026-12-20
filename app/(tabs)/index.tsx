@@ -11,29 +11,32 @@ import {
   View,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { apiFetch } from "@/src/lib/api";
 import { PerfilCompleto, hoje } from "@/src/lib/perfil";
 import { Avatar } from "@/src/components/Avatar";
-import { CardAgendamento, selecionarAgendamentos } from "@/src/components/CardAgendamento";
 import {
-  ErroConsulta,
-  Icon,
-  Toque,
-  tema,
-  type Icone,
-} from "@/src/components/ui";
+  CardAgendamento,
+  selecionarAgendamentos,
+} from "@/src/components/CardAgendamento";
+import { ErroConsulta, Toque, type Icone } from "@/src/components/ui";
 import { aerodromoMaisProximo } from "@/src/lib/aerodromos-proximos";
 import {
   buscarAerodromoRotaer,
   buscarClima,
   type Clima,
 } from "@/src/features/plano-voo/modelo";
-import { lerMetar, lerPrevisaoDiaria } from "@/src/features/home/meteorologia";
+import {
+  lerMetar,
+  lerPrevisaoDiaria,
+  type CodigoClima,
+} from "@/src/features/home/meteorologia";
 import { StatusBar } from "expo-status-bar";
-import { FundoCeu } from "@/src/features/home/estilo-ios/FundoCeu";
+import {
+  FundoCeu,
+  resolverStatusTempo,
+} from "@/src/features/home/estilo-ios/FundoCeu";
 import { HeroClima } from "@/src/features/home/estilo-ios/HeroClima";
 import { BotaoVidro } from "@/src/features/home/estilo-ios/Vidro";
 import { Simbolo } from "@/src/features/home/estilo-ios/Simbolo";
@@ -41,7 +44,10 @@ import { AtalhosIOS } from "@/src/features/home/estilo-ios/AtalhosIOS";
 import { ControleSegmentado } from "@/src/features/home/estilo-ios/ControleSegmentado";
 import { PrevisaoHoras } from "@/src/features/home/estilo-ios/PrevisaoHoras";
 import { TilesAerodromo } from "@/src/features/home/estilo-ios/TilesAerodromo";
-import { GrupoLista, LinhaLista } from "@/src/features/home/estilo-ios/ListaAgrupada";
+import {
+  GrupoLista,
+  LinhaLista,
+} from "@/src/features/home/estilo-ios/ListaAgrupada";
 import { FolhaIOS } from "@/src/features/home/estilo-ios/FolhaIOS";
 import { ios } from "@/src/features/home/estilo-ios/tokens";
 import {
@@ -110,6 +116,7 @@ const PERIODOS: { chave: Periodo; rotulo: string }[] = [
 
 const LOCAL_KEY = "tripshare.home.location.v1";
 const ICAO_PADRAO = "SBMT";
+const FUNDO_ESCURO = "#070C14";
 
 type LocalHome = {
   codigo: string;
@@ -168,21 +175,6 @@ const MESES = [
   "dezembro",
 ];
 
-const MESES_ABREVIADOS = [
-  "JAN",
-  "FEV",
-  "MAR",
-  "ABR",
-  "MAI",
-  "JUN",
-  "JUL",
-  "AGO",
-  "SET",
-  "OUT",
-  "NOV",
-  "DEZ",
-];
-
 const EM_OPERACAO = new Set(["EM_SOLO", "EM_ROTA", "EM_VOO"]);
 const CONFIRMADOS = new Set([
   "APROVADA",
@@ -213,9 +205,6 @@ const rotuloStatus = (status?: string) => {
 
 const dataDo = (v: Voo) => String(v.data_agendada || "").slice(0, 10);
 
-const horarioDo = (v?: Voo) =>
-  v?.horario_previsto_agendamento?.match(/\d{2}:\d{2}/)?.[0] ?? null;
-
 const isoLocal = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -224,36 +213,6 @@ const diaMes = (d?: string | null) => {
   const [, m, dia] = d.slice(0, 10).split("-");
   const mes = MESES[Number(m) - 1] ?? "";
   return `${dia} ${mes.charAt(0).toUpperCase()}${mes.slice(1, 3)}`;
-};
-
-const dataEmDestaque = (d?: string) => {
-  const [ano, mes, dia] = String(d || "")
-    .slice(0, 10)
-    .split("-");
-  const mesAbreviado = MESES_ABREVIADOS[Number(mes) - 1];
-  return ano && dia && mesAbreviado
-    ? `${dia} ${mesAbreviado} ${ano}`
-    : "A definir";
-};
-
-const identificadorSolicitacao = (id?: string) => {
-  const codigo = String(id || "")
-    .replace(/[^a-z0-9]/gi, "")
-    .slice(0, 8)
-    .toUpperCase();
-  return codigo ? `SOL-${codigo}` : "—";
-};
-
-const tempoParaPartida = (v: Voo) => {
-  const hr = horarioDo(v);
-  const dia = dataDo(v);
-  if (!hr || !dia) return null;
-  const minutos = Math.round(
-    (new Date(`${dia}T${hr}:00`).getTime() - Date.now()) / 60000,
-  );
-  if (Number.isNaN(minutos) || minutos <= 0) return null;
-  if (minutos < 60) return `${minutos}MIN`;
-  return `${Math.floor(minutos / 60)}H${String(minutos % 60).padStart(2, "0")}MIN`;
 };
 
 export default function HomeScreen() {
@@ -283,6 +242,7 @@ export default function HomeScreen() {
   const [erroLocal, setErroLocal] = useState("");
   const [atalhosVisiveis, setAtalhosVisiveis] =
     useState<string[]>(PADRAO_IDS);
+  const [alturaTopo, setAlturaTopo] = useState(250);
 
   useEffect(() => {
     let ativo = true;
@@ -571,6 +531,25 @@ export default function HomeScreen() {
   const agora = new Date();
   const dataExtenso = `${DIAS[agora.getDay()]}, ${agora.getDate()} de ${MESES[agora.getMonth()]}`;
   const icaoAtual = clima?.loc || localHome.codigo;
+  const codigoClimaAtual = climaAgora?.horas?.[0]?.codigo;
+  const codigoWmoAtual = codigoClimaAtual === "clear-day"
+    ? 0
+    : codigoClimaAtual === "partly-cloudy-day"
+      ? 2
+      : codigoClimaAtual === "overcast"
+        ? 3
+        : codigoClimaAtual === "fog"
+          ? 45
+          : codigoClimaAtual === "rain"
+            ? 51
+            : codigoClimaAtual === "thunderstorms"
+              ? 95
+              : null;
+  const statusTempo = resolverStatusTempo({
+    metar: clima?.metar,
+    codigoClima: codigoWmoAtual,
+    hora,
+  });
 
   const atalhosIOS = menusPorIds(atalhosVisiveis).map((a) => ({
     id: a.id,
@@ -584,7 +563,11 @@ export default function HomeScreen() {
   return (
     <View style={s.root}>
       <StatusBar style="light" />
-      <FundoCeu />
+      <FundoCeu
+        status={statusTempo}
+        corFundo={FUNDO_ESCURO}
+        altura={Math.max(270, alturaTopo + 84)}
+      />
       <SafeAreaView edges={["top"]} style={s.safe}>
         {!!error && (
           <ErroConsulta mensagem={error} atualizar={() => void load()} />
@@ -604,53 +587,63 @@ export default function HomeScreen() {
             }
             contentContainerStyle={s.content}
           >
-            <View style={s.barra}>
-              <Toque
-                accessibilityLabel="Abrir perfil"
-                accessibilityRole="button"
-                onPress={() => router.push("/(tabs)/perfil")}
-                style={s.perfil}
-              >
-                <View style={s.avatar}>
-                  <Avatar nome={nome} disponivel={!!p?.foto_url} tamanho={40} />
-                </View>
-                <View style={{ flexShrink: 1 }}>
-                  <Text style={s.saudacao} numberOfLines={1}>
-                    {saudacao}, Cmte
-                  </Text>
-                  <Text style={s.nome} numberOfLines={1}>
-                    {nome}
-                  </Text>
-                </View>
-              </Toque>
-              <View style={s.acoes}>
-                <BotaoVidro
-                  label="Abrir notificações"
-                  onPress={() => router.push("/notificacoes")}
+            <View
+              onLayout={(e) => setAlturaTopo(e.nativeEvent.layout.height)}
+              style={s.topoClima}
+            >
+              <View style={s.barra}>
+                <Toque
+                  accessibilityLabel="Abrir perfil"
+                  accessibilityRole="button"
+                  onPress={() => router.push("/(tabs)/perfil")}
+                  style={s.perfil}
                 >
-                  <Simbolo nome="bell" size={17} color="#FFFFFF" />
-                </BotaoVidro>
-                <BotaoVidro
-                  label="Abrir menu do aplicativo"
-                  onPress={() => setMenuVisivel(true)}
-                >
-                  <Simbolo nome="menu" size={19} color="#FFFFFF" />
-                </BotaoVidro>
+                  <View style={s.avatar}>
+                    <Avatar
+                      nome={nome}
+                      disponivel={!!p?.foto_url}
+                      tamanho={40}
+                      encaixe="cover"
+                    />
+                  </View>
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={s.saudacao} numberOfLines={1}>
+                      {saudacao}, Cmte
+                    </Text>
+                    <Text style={s.nome} numberOfLines={1}>
+                      {nome}
+                    </Text>
+                  </View>
+                </Toque>
+                <View style={s.acoes}>
+                  <BotaoVidro
+                    label="Abrir notificações"
+                    onPress={() => router.push("/notificacoes")}
+                  >
+                    <Simbolo nome="bell" size={17} color="#FFFFFF" />
+                  </BotaoVidro>
+                  <BotaoVidro
+                    label="Abrir menu do aplicativo"
+                    onPress={() => setMenuVisivel(true)}
+                  >
+                    <Simbolo nome="menu" size={19} color="#FFFFFF" />
+                  </BotaoVidro>
+                </View>
               </View>
-            </View>
 
-            <HeroClima
-              local={localHome.nome}
-              icao={icaoAtual}
-              data={dataExtenso}
-              temperatura={temperatura}
-              condicao={condicaoTexto}
-              sensacao={climaAgora?.sensacao ?? null}
-              maxima={maximaHoje}
-              minima={minimaHoje}
-              carregando={carregandoClima}
-              aoEditarLocal={() => setLocalConfigVisivel(true)}
-            />
+              <HeroClima
+                local={localHome.nome}
+                icao={icaoAtual}
+                data={dataExtenso}
+                temperatura={temperatura}
+                condicao={condicaoTexto}
+                sensacao={climaAgora?.sensacao ?? null}
+                maxima={maximaHoje}
+                minima={minimaHoje}
+                carregando={carregandoClima}
+                aoEditarLocal={() => setLocalConfigVisivel(true)}
+              />
+            </View>
 
             {climaAgora && climaAgora.horas.length > 0 && (
               <PrevisaoHoras horas={climaAgora.horas} />
@@ -674,7 +667,10 @@ export default function HomeScreen() {
               />
             )}
 
-            <AtalhosIOS itens={atalhosIOS} aoEditar={() => setConfigVisivel(true)} />
+            <AtalhosIOS
+              itens={atalhosIOS}
+              aoEditar={() => setConfigVisivel(true)}
+            />
 
             {!dashboardLivre && (
               <View style={s.secao}>
@@ -705,7 +701,9 @@ export default function HomeScreen() {
                   {totalPendencias ? (
                     <>
                       {relatoriosPendentes.map((relatorio, i) => {
-                        const id = String(relatorio.id || relatorio.relatorio_id);
+                        const id = String(
+                          relatorio.id || relatorio.relatorio_id,
+                        );
                         const data =
                           relatorio.criado_em ||
                           relatorio.data_fim ||
@@ -739,7 +737,9 @@ export default function HomeScreen() {
                         );
                       })}
                       {filtrados.map((v, i) => {
-                        const ativo = EM_OPERACAO.has(normalizarStatus(v.status));
+                        const ativo = EM_OPERACAO.has(
+                          normalizarStatus(v.status),
+                        );
                         return (
                           <LinhaLista
                             key={v.id}
@@ -775,7 +775,6 @@ export default function HomeScreen() {
                 </GrupoLista>
               </View>
             )}
-
           </ScrollView>
         )}
       </SafeAreaView>
@@ -828,7 +827,12 @@ export default function HomeScreen() {
               accessibilityLabel="Código ICAO do local"
               value={icaoLocal}
               onChangeText={(valor) =>
-                setIcaoLocal(valor.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))
+                setIcaoLocal(
+                  valor
+                    .toUpperCase()
+                    .replace(/[^A-Z]/g, "")
+                    .slice(0, 4),
+                )
               }
               autoCapitalize="characters"
               autoCorrect={false}
@@ -910,28 +914,28 @@ export default function HomeScreen() {
 }
 
 const COR_MENU: Record<string, string> = {
-  "Início": ios.azul,
+  Início: ios.azul,
   "Meus voos": ios.azul,
   "Diário de bordo": ios.ciano,
   "Plano de voo": ios.ciano,
   "Despesas e relatórios": ios.laranja,
   Financeiro: ios.verde,
   Manutenção: ios.vermelho,
-  "Férias": ios.amarelo,
+  Férias: ios.amarelo,
   "Minhas horas": ios.roxo,
-  "Notificações": ios.vermelho,
+  Notificações: ios.vermelho,
   "Meu perfil": ios.cinza,
 };
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#0B1226" },
+  root: { flex: 1, backgroundColor: FUNDO_ESCURO },
   safe: { flex: 1 },
   content: { paddingHorizontal: 16, paddingBottom: 140, gap: 18 },
+  topoClima: { gap: 14, paddingTop: 4 },
   barra: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 4,
   },
   perfil: {
     flexDirection: "row",
@@ -980,7 +984,12 @@ const s = StyleSheet.create({
   vazioTitulo: { fontSize: 17, fontWeight: "600", color: "#FFFFFF" },
   vazioApoio: { fontSize: 13, color: ios.rotuloSec, textAlign: "center" },
   legendaFolha: { fontSize: 13, color: ios.rotuloSec, paddingHorizontal: 4 },
-  erroFolha: { fontSize: 13, color: ios.vermelho, paddingHorizontal: 4, marginTop: -8 },
+  erroFolha: {
+    fontSize: 13,
+    color: ios.vermelho,
+    paddingHorizontal: 4,
+    marginTop: -8,
+  },
   campoLinha: {
     minHeight: 50,
     flexDirection: "row",
