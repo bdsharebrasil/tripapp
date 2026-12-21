@@ -26,6 +26,10 @@ import { tema } from "@/src/components/ui";
 import { MenuInferiorGlobal } from "@/src/components/MenuInferior";
 import { setUnauthorizedHandler } from "@/src/lib/session";
 import {
+  registerPushNotifications,
+  subscribeToPushNotifications,
+} from "@/src/lib/push-notifications";
+import {
   getSession,
   getCachedSessionForOffline,
   onSessionChange,
@@ -119,6 +123,7 @@ function RootLayoutNav({
 }
 
 export default function RootLayout() {
+  const router = useRouter();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -179,6 +184,26 @@ export default function RootLayout() {
       listener.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (!session || Platform.OS === "web") return;
+    void registerPushNotifications();
+    const unsubscribe = subscribeToPushNotifications((data) => {
+      const vooId = typeof data.voo_id === "string" ? data.voo_id : null;
+      if (vooId) {
+        router.push({ pathname: "/(tabs)/agenda", params: { vooId } } as never);
+      } else if (data.route === "agenda") {
+        router.push("/(tabs)/agenda" as Href);
+      }
+    });
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") void registerPushNotifications();
+    });
+    return () => {
+      unsubscribe();
+      listener.remove();
+    };
+  }, [router, session]);
 
   useEffect(() => {
     if ((fontsLoaded || fontError) && authReady) void SplashScreen.hideAsync();

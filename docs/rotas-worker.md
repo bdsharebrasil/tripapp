@@ -8,6 +8,7 @@ Todas as chamadas abaixo usam `apiFetch` no domínio `EXPO_PUBLIC_API_URL`. D1 e
 | Renovação | POST | `/api/trip/auth/refresh` |
 | Logout | POST | `/api/trip/auth/logout` |
 | Perfil | GET, PATCH | `/api/colaborador/perfil` |
+| CHT do colaborador | POST multipart, GET PDF | `/api/colaborador/cht`, `/api/colaborador/cht/pdf` |
 | Minhas horas | GET | `/api/colaborador/minhas-horas?inicio=AAAA-MM-DD&fim=AAAA-MM-DD&aeronave_id=...` |
 | PDF de horas | GET | `/api/colaborador/minhas-horas/pdf?inicio=AAAA-MM-DD&fim=AAAA-MM-DD&aeronave_id=...` |
 | Avatar | GET, POST | `/api/colaborador/foto` |

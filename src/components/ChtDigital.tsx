@@ -223,6 +223,7 @@ type Props = {
   habilitacoes: Credencial[];
   cma: NonNullable<PerfilCompleto["cma"]> | null;
   secaoInicial: number;
+  aoEnviarCht?: () => void;
   aoFechar: () => void;
 };
 
@@ -234,6 +235,7 @@ export function ChtDigital({
   habilitacoes,
   cma,
   secaoInicial,
+  aoEnviarCht,
   aoFechar,
 }: Props) {
   const [secao, setSecao] = useState(secaoInicial);
@@ -328,10 +330,22 @@ export function ChtDigital({
                   </Text>
                 </>
               ) : (
-                <Text style={styles.vazio}>
-                  QR Code da CHT ainda indisponível. Ele será exibido após o
-                  processamento e a validação pelo backend.
-                </Text>
+                <>
+                  <Text style={styles.vazio}>
+                    Envie o PDF da sua CHT para cadastrar o QR Code oficial.
+                  </Text>
+                  {aoEnviarCht ? (
+                    <Toque
+                      accessibilityRole="button"
+                      accessibilityLabel="Enviar PDF da CHT"
+                      onPress={aoEnviarCht}
+                      style={[styles.acao, styles.acaoPrimaria, { marginTop: 16 }]}
+                    >
+                      <Icon name="upload" size={16} color="#141106" />
+                      <Text style={[styles.acaoTexto, { color: "#141106" }]}>Enviar PDF da CHT</Text>
+                    </Toque>
+                  ) : null}
+                </>
               )}
             </View>
           )}

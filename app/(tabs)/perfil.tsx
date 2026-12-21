@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -359,6 +360,44 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
         "Não foi possível enviar",
         e instanceof Error ? e.message : "Verifique os dados.",
       );
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const uploadCht = async () => {
+    if (busy) return;
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: "application/pdf",
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const a = res.assets[0];
+      if (a.size && a.size > 15 * 1024 * 1024) {
+        return avisar("Arquivo grande", "O limite do PDF da CHT é 15 MB.");
+      }
+      const qrPayload = await new Promise<string | null>((resolve) => {
+        Alert.prompt(
+          "QR Code da CHT",
+          "Cole o conteúdo do QR Code que aparece no documento da ANAC.",
+          [
+            { text: "Cancelar", style: "cancel", onPress: () => resolve(null) },
+            { text: "Continuar", onPress: (value) => resolve(value?.trim() || null) },
+          ],
+          "plain-text",
+        );
+      });
+      if (!qrPayload) return avisar("QR Code obrigatório", "Informe o conteúdo do QR Code da CHT.");
+      setBusy("cht");
+      const form = new FormData();
+      await anexarArquivo(form, "arquivo", a.uri, a.name || "cht.pdf", "application/pdf");
+      form.append("qr_payload", qrPayload);
+      await apiFetch("/api/colaborador/cht", { method: "POST", body: form, timeoutMs: 30000 });
+      await load(true);
+      avisar("CHT atualizada", "O PDF foi salvo e o QR Code já está disponível.");
+    } catch (e) {
+      avisar("Não foi possível enviar", e instanceof Error ? e.message : "Tente novamente.");
     } finally {
       setBusy("");
     }
@@ -1085,6 +1124,7 @@ export function PerfilScreen({ initialTab }: { initialTab?: Secao } = {}) {
               : null)
           }
           secaoInicial={chtSecao}
+          aoEnviarCht={() => void uploadCht()}
           aoFechar={() => setChtSecao(null)}
         />
       )}

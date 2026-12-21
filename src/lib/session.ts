@@ -8,7 +8,15 @@ export const getCachedSessionForOffline = () =>
   manager.getCachedSessionForOffline();
 export const signIn = (usuario: string, senha: string) =>
   manager.login(usuario, senha);
-export const signOut = () => manager.logout();
+export async function signOut() {
+  try {
+    const { unregisterPushNotifications } = await import("./push-notifications");
+    await unregisterPushNotifications();
+  } catch {
+    /* push é opcional durante o logout */
+  }
+  return manager.logout();
+}
 export const onSessionChange = (
   listener: Parameters<SessionManager["subscribe"]>[0],
 ) => manager.subscribe(listener);
