@@ -32,6 +32,14 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://jilmlmdgeyzubylncpjy.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_7xFUuqzVjAb5LA22UN0S"
       }
+    },
+    "production-ios": {
+      "extends": "production"
+    }
+  },
+  "submit": {
+    "production-ios": {
+      "ios": {}
     }
   }
 }
