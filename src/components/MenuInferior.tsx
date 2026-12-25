@@ -1,5 +1,14 @@
-import React, { useEffect, useState } from "react";
-import { Keyboard, Platform, StyleSheet, Text, View } from "react-native";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import { useRouter, useSegments, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
@@ -24,8 +33,11 @@ const ITENS: Record<RotaTab, { titulo: string; icone: Icone }> = {
   perfil: { titulo: "Perfil", icone: "user" },
 };
 
-const ALTURA_ABA = 62;
-const COR_ATIVA = "#69A9FF";
+const ALTURA_ABA = 60;
+const TAMANHO_BOLHA = 48;
+const FUNDO_APP = "#070C14";
+const AZUL_INDICADOR = "#2F80ED";
+const AZUL_DESTAQUE = "#69A9FF";
 const COR_INATIVA = "#9AA7B8";
 
 function BarraNativa({
@@ -37,11 +49,16 @@ function BarraNativa({
 }) {
   const insets = useSafeAreaInsets();
   const [teclado, setTeclado] = useState(false);
+  const [larguraBarra, setLarguraBarra] = useState(0);
+
+  const indiceAtivo = Math.max(
+    0,
+    ORDEM_ROTAS.findIndex((r) => r === ativa),
+  );
+  const translateX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", () =>
-      setTeclado(true),
-    );
+    const show = Keyboard.addListener("keyboardDidShow", () => setTeclado(true));
     const hide = Keyboard.addListener("keyboardDidHide", () =>
       setTeclado(false),
     );
@@ -51,65 +68,118 @@ function BarraNativa({
     };
   }, []);
 
+  const larguraAba = larguraBarra > 0 ? larguraBarra / ORDEM_ROTAS.length : 0;
+
+  useEffect(() => {
+    if (larguraAba <= 0) return;
+    const alvo = indiceAtivo * larguraAba + (larguraAba - TAMANHO_BOLHA) / 2;
+    Animated.spring(translateX, {
+      toValue: alvo,
+      useNativeDriver: true,
+      damping: 18,
+      stiffness: 220,
+      mass: 0.8,
+    }).start();
+  }, [indiceAtivo, larguraAba, translateX]);
+
   if (teclado) return null;
+
+  const aoLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0 && w !== larguraBarra) setLarguraBarra(w);
+  };
 
   return (
     <View
-      accessibilityRole="tablist"
-      accessibilityLabel="Navegação principal"
-      style={[
-        s.barra,
-        {
-          height: ALTURA_ABA + insets.bottom,
-          paddingBottom: insets.bottom,
-        },
-      ]}
+      pointerEvents="box-none"
+      style={[s.wrapper, { paddingBottom: insets.bottom }]}
     >
-      {Platform.OS === "ios" ? (
-        <BlurView
-          intensity={70}
-          tint="systemThinMaterialDark"
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
       <View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            backgroundColor:
-              Platform.OS === "ios"
-                ? "rgba(13,21,33,0.72)"
-                : "#0D1521",
-          },
-        ]}
-      />
-      {ORDEM_ROTAS.map((nome) => {
-        const item = ITENS[nome];
-        const selecionada = nome === ativa;
-        const cor = selecionada ? COR_ATIVA : COR_INATIVA;
+        accessibilityRole="tablist"
+        accessibilityLabel="Navegação principal"
+        onLayout={aoLayout}
+        style={[s.barra, { height: ALTURA_ABA }]}
+      >
+        {Platform.OS === "ios" ? (
+          <BlurView
+            intensity={75}
+            tint="systemThinMaterialDark"
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor:
+                Platform.OS === "ios"
+                  ? "rgba(12, 22, 38, 0.84)"
+                  : "#0C1626",
+            },
+          ]}
+        />
 
-        return (
-          <Toque
-            key={nome}
-            accessibilityRole="tab"
-            accessibilityLabel={item.titulo}
-            accessibilityState={{ selected: selecionada }}
-            haptico="selecao"
-            onPress={() => onSelect(nome)}
-            style={s.aba}
+        {/* Bolha azul elevada (Magic Indicator) */}
+        {larguraAba > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              s.bolhaContainer,
+              { transform: [{ translateX }] },
+            ]}
           >
-            <Simbolo nome={item.icone} size={22} color={cor} peso="semibold" />
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[s.rotulo, { color: cor }]}
+            <View style={s.anelRecorte}>
+              <View style={s.bolhaAzul}>
+                <Simbolo
+                  nome={ITENS[ORDEM_ROTAS[indiceAtivo]].icone}
+                  size={21}
+                  color="#FFFFFF"
+                  peso="semibold"
+                />
+              </View>
+            </View>
+          </Animated.View>
+        )}
+
+        {ORDEM_ROTAS.map((nome) => {
+          const item = ITENS[nome];
+          const selecionada = nome === ativa;
+
+          return (
+            <Toque
+              key={nome}
+              accessibilityRole="tab"
+              accessibilityLabel={item.titulo}
+              accessibilityState={{ selected: selecionada }}
+              haptico="selecao"
+              onPress={() => onSelect(nome)}
+              style={s.aba}
             >
-              {item.titulo}
-            </Text>
-          </Toque>
-        );
-      })}
+              <View style={s.iconeSlot}>
+                {!selecionada && (
+                  <Simbolo
+                    nome={item.icone}
+                    size={21}
+                    color={COR_INATIVA}
+                    peso="semibold"
+                  />
+                )}
+              </View>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[
+                  s.rotulo,
+                  { color: selecionada ? AZUL_DESTAQUE : COR_INATIVA },
+                ]}
+              >
+                {item.titulo}
+              </Text>
+            </Toque>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -139,9 +209,7 @@ export function MenuInferiorGlobal() {
     ["plano-voo", "preparacao-plano", "consulta-aerodromo"].includes(raiz)
   ) {
     selected = "plano-voo";
-  } else if (
-    ["perfil", "minhas-horas", "ferias"].includes(raiz)
-  ) {
+  } else if (["perfil", "minhas-horas", "ferias"].includes(raiz)) {
     selected = "perfil";
   } else if (raiz === "agenda" || raiz === "criar-agendamento") {
     selected = "agenda";
@@ -159,23 +227,62 @@ export function MenuInferiorGlobal() {
 }
 
 const s = StyleSheet.create({
+  wrapper: {
+    width: "100%",
+    backgroundColor: "#0C1626",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(105, 169, 255, 0.22)",
+  },
   barra: {
     width: "100%",
-    flexShrink: 0,
     flexDirection: "row",
     alignItems: "stretch",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.12)",
-    backgroundColor: "#0D1521",
+    overflow: "visible",
+  },
+  bolhaContainer: {
+    position: "absolute",
+    top: -(TAMANHO_BOLHA / 2) - 4,
+    width: TAMANHO_BOLHA + 10,
+    height: TAMANHO_BOLHA + 10,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
+  },
+  anelRecorte: {
+    width: TAMANHO_BOLHA + 8,
+    height: TAMANHO_BOLHA + 8,
+    borderRadius: (TAMANHO_BOLHA + 8) / 2,
+    backgroundColor: FUNDO_APP,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 4,
+  },
+  bolhaAzul: {
+    width: TAMANHO_BOLHA,
+    height: TAMANHO_BOLHA,
+    borderRadius: TAMANHO_BOLHA / 2,
+    backgroundColor: AZUL_INDICADOR,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: AZUL_INDICADOR,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 6,
   },
   aba: {
     flex: 1,
     minWidth: 0,
     alignItems: "center",
+    justifyContent: "flex-end",
+    paddingBottom: 8,
+    gap: 3,
+    zIndex: 3,
+  },
+  iconeSlot: {
+    height: 24,
+    alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    paddingHorizontal: 2,
-    paddingTop: 6,
   },
   rotulo: {
     fontWeight: "600",

@@ -371,7 +371,13 @@ export default function AgendaScreen() {
     }
 
     try {
-      await apiFetch(
+      const resultado = await apiFetch<{
+        diario_bordo?: {
+          status: string;
+          detalhe?: string;
+          lancamento_id?: string;
+        };
+      }>(
         `/api/interno/jornadas/${encodeURIComponent(jornadaId)}/pernas/${encodeURIComponent(pernaId)}`,
         {
           method: "PATCH",
@@ -383,6 +389,28 @@ export default function AgendaScreen() {
         [pernaId]: { ...(prev[pernaId] ?? {}), statusSync: "SINCRONIZADO" },
       }));
       void abrirDetalheApi(vooIdAlvo).catch(() => {});
+      const diario = resultado.diario_bordo;
+      const diarioSincronizado =
+        diario?.status === "rascunho" || diario?.status === "assinado";
+      Alert.alert(
+        diarioSincronizado ? "Horários e Diário atualizados" : "Horários salvos",
+        diarioSincronizado
+          ? "Os horários foram gravados no Worker e vinculados ao Diário de Bordo da aeronave. O lançamento permanece em rascunho até a assinatura do CMTE."
+          : `Horários gravados. ${diario?.detalhe || "O Diário será criado após registrar o AC."}`,
+        diarioSincronizado
+          ? [
+              { text: "Continuar na Agenda" },
+              {
+                text: "Abrir Diário",
+                onPress: () =>
+                  router.push({
+                    pathname: "/diario-bordo",
+                    params: { vooId: vooIdAlvo },
+                  } as never),
+              },
+            ]
+          : [{ text: "OK" }],
+      );
     } catch {
       setPendentesSync((n) => n + 1);
     }

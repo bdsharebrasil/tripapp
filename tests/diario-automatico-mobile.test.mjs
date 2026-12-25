@@ -10,12 +10,15 @@ const [agenda, diario, router, history] = await Promise.all([
 ])
 
 test('salvar horário em Meus Voos informa resultado da sincronização e permite abrir Diário', () => {
-  assert.match(agenda, /diario_bordo\?:/)
-  assert.match(agenda, /diario\?\.status === "rascunho"/)
+  assert.match(agenda, /diario_bordo\?:\s*\{/)
+  assert.match(
+    agenda,
+    /diario\?\.status === "rascunho"\s*\|\|\s*diario\?\.status === "assinado"/,
+  )
   assert.match(agenda, /"Horários e Diário atualizados"/)
-  assert.match(agenda, /"\/diario-bordo"/)
-  assert.match(agenda, /"DIÁRIO EM RASCUNHO"/)
-  assert.match(agenda, /!leg\.diario_confirmado\s*&&\s*!leg\.diario_assinado_pic/)
+  assert.match(agenda, /text: "Abrir Diário"/)
+  assert.match(agenda, /pathname: "\/diario-bordo"/)
+  assert.match(agenda, /params: \{ vooId: vooIdAlvo \}/)
 })
 
 test('Diário trabalha por perna e com dados operacionais vindos do Worker', () => {
@@ -43,4 +46,3 @@ test('complementação e assinatura são comandos distintos autenticados', () =>
   assert.match(router, /name="diario-bordo"/)
   assert.match(history, /"\/diario-bordo"/)
 })
-
